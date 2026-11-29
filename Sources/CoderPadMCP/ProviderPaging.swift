@@ -21,18 +21,48 @@ private let maxReturnedAggregateGroups = 200
 
 /// The accumulated result of paging the whole pad list internally. Only the totals are
 /// kept: the pages themselves are handed to the caller's tally as they arrive (#2121).
-private struct PadPageScan {
+private struct RecordPageScan {
+    enum Outcome {
+        case complete
+        case truncated
+        case responseFailure(APIResponse)
+        case invalidShape(String)
+        case invalidRecord(String)
+        case invalidPagination(String)
+    }
+
     var scanned = 0
     var totalReported: Int?
     var pagesFetched = 0
-    var truncated = false
-    var error: APIResponse?
-    var paginationError: String?
-    var recordError: String?
-    /// Set when a 2xx page decoded to JSON but lacked the expected records array —
-    /// an API schema change or 200-wrapped error page, which must be surfaced rather
-    /// than silently counted as zero rows (#1024).
-    var invalidShape: String?
+    var outcome = Outcome.complete
+
+    var truncated: Bool {
+        if case .truncated = outcome {
+            return true
+        }
+        return false
+    }
+
+    var failure: CallTool.Result? {
+        switch outcome {
+        case .complete, .truncated:
+            nil
+        case let .responseFailure(response):
+            toolResult(response)
+        case let .invalidShape(message), let .invalidRecord(message), let .invalidPagination(message):
+            errorResult(message)
+        }
+    }
+}
+
+private enum ScanPosition {
+    case firstPage
+    case continuation(NextPageContinuation)
+
+    var query: [URLQueryItem] {
+        guard case let .continuation(next) = self, let item = next.queryItem else { return [] }
+        return [item]
+    }
 }
 
 /// Pages `/api/pads/` from the first page following `next_page`, handing each page to
@@ -44,27 +74,25 @@ private func fetchAllPads(
     account: MCPAccount,
     cache: CoderPadMCPCache?,
     consume: ([[String: Any]]) -> Void,
-) async throws -> PadPageScan {
+) async throws -> RecordPageScan {
     if let pads = cachedRecords(.pads, account: account, requireFresh: true, cache: cache) {
-        return consumeUniquePads(pads, into: PadPageScan(), consume: consume)
+        return consumeUniquePads(pads, into: RecordPageScan(), consume: consume)
     }
 
-    var scan = PadPageScan()
-    var continuation = NextPageContinuation.finished
+    var scan = RecordPageScan()
+    var position = ScanPosition.firstPage
     var tokens = PaginationTokenTracker()
     var records = RecordIdentityTracker()
     while scan.pagesFetched < maxPadPagesToFetch {
-        var query: [URLQueryItem] = []
-        if let item = continuation.queryItem {
-            query.append(item)
-        }
-        let response = try await apiGet("/api/pads/", account: account, query: query)
+        let response = try await apiGet("/api/pads/", account: account, query: position.query)
         guard response.ok, let object = jsonObject(response.data) else {
-            scan.error = response
+            scan.outcome = .responseFailure(response)
             return scan
         }
         guard let pads = object["pads"] as? [[String: Any]] else {
-            scan.invalidShape = invalidListResponseMessage("/api/pads/", expecting: "pads", body: response.body)
+            scan.outcome = .invalidShape(
+                invalidListResponseMessage("/api/pads/", expecting: "pads", body: response.body),
+            )
             return scan
         }
 
@@ -74,7 +102,7 @@ private func fetchAllPads(
             case .accepted: unique.append(pad)
             case .duplicate: continue
             case .invalid:
-                scan.recordError = "Pad pagination returned a record without a usable id or slug; the scan is incomplete."
+                scan.outcome = .invalidRecord("Pad pagination returned a record without a usable id or slug; the scan is incomplete.")
                 return scan
             }
         }
@@ -91,17 +119,17 @@ private func fetchAllPads(
             return finalizePadScan(scan)
         case let .page(next), let .cursor(next):
             guard tokens.accept(nextContinuation) else {
-                scan.paginationError = "Pad pagination repeated next_page token \"\(next)\"; the scan is incomplete."
+                scan.outcome = .invalidPagination("Pad pagination repeated next_page token \"\(next)\"; the scan is incomplete.")
                 return scan
             }
-            continuation = nextContinuation
+            position = .continuation(nextContinuation)
         case .malformed:
-            scan.paginationError = "Pad pagination returned a malformed next_page; the scan is incomplete."
+            scan.outcome = .invalidPagination("Pad pagination returned a malformed next_page; the scan is incomplete.")
             return scan
         }
     }
 
-    scan.truncated = true
+    scan.outcome = .truncated
     return scan
 }
 
@@ -109,9 +137,9 @@ private func fetchAllPads(
 /// fresh cache array (#119).
 private func consumeUniquePads(
     _ pads: [[String: Any]],
-    into scan: PadPageScan,
+    into scan: RecordPageScan,
     consume: ([[String: Any]]) -> Void,
-) -> PadPageScan {
+) -> RecordPageScan {
     var scan = scan
     var records = RecordIdentityTracker()
     var unique: [[String: Any]] = []
@@ -120,7 +148,7 @@ private func consumeUniquePads(
         case .accepted: unique.append(pad)
         case .duplicate: continue
         case .invalid:
-            scan.recordError = "Pad pagination returned a record without a usable id or slug; the scan is incomplete."
+            scan.outcome = .invalidRecord("Pad pagination returned a record without a usable id or slug; the scan is incomplete.")
             return scan
         }
     }
@@ -131,11 +159,11 @@ private func consumeUniquePads(
 }
 
 /// When pagination ends, fail if a trustworthy API total proves records were skipped (#117).
-private func finalizePadScan(_ scan: PadPageScan) -> PadPageScan {
+private func finalizePadScan(_ scan: RecordPageScan) -> RecordPageScan {
     var scan = scan
     if let total = scan.totalReported, total > scan.scanned {
-        scan.paginationError = "Pad pagination ended early: the API reported \(total) pads but only "
-            + "\(scan.scanned) were reached; the scan is incomplete."
+        scan.outcome = .invalidPagination("Pad pagination ended early: the API reported \(total) pads but only "
+            + "\(scan.scanned) were reached; the scan is incomplete.")
     }
     return scan
 }
@@ -268,17 +296,8 @@ func countPads(
             }
         }
     }
-    if let error = scan.error {
-        return toolResult(error)
-    }
-    if let message = scan.invalidShape {
-        return errorResult(message)
-    }
-    if let message = scan.paginationError {
-        return errorResult(message)
-    }
-    if let message = scan.recordError {
-        return errorResult(message)
+    if let failure = scan.failure {
+        return failure
     }
 
     var result: [String: Any] = [
@@ -428,17 +447,8 @@ func aggregatePadsTool(
         matched += page.count
         accumulateCounts(&accumulation, pads: page, field: field)
     }
-    if let error = scan.error {
-        return toolResult(error)
-    }
-    if let message = scan.invalidShape {
-        return errorResult(message)
-    }
-    if let message = scan.paginationError {
-        return errorResult(message)
-    }
-    if let message = scan.recordError {
-        return errorResult(message)
+    if let failure = scan.failure {
+        return failure
     }
 
     let capped = topGroups(accumulation.counts, limit: maxReturnedAggregateGroups)
@@ -547,20 +557,6 @@ func listPadsCompact(arguments: [String: Value]?, account: MCPAccount) async thr
 
 // MARK: - count_questions / aggregate_questions / list_questions_compact (#500)
 
-/// The accumulated result of paging the whole question bank internally. See
-/// `PadPageScan`: only the totals are kept (#2121).
-private struct QuestionPageScan {
-    var scanned = 0
-    var totalReported: Int?
-    var pagesFetched = 0
-    var truncated = false
-    var error: APIResponse?
-    var paginationError: String?
-    var recordError: String?
-    /// See `PadPageScan.invalidShape` (#1024).
-    var invalidShape: String?
-}
-
 /// Pages `/api/questions/` from the first page following `next_page`, handing each page
 /// to `consume`, so the count/aggregate tools can tally in-process and return a small
 /// answer instead of streaming thousands of records through the model. Pages are tallied
@@ -570,28 +566,25 @@ private func fetchAllQuestions(
     cache: CoderPadMCPCache?,
     searchQuery: [URLQueryItem] = [],
     consume: ([[String: Any]]) -> Void,
-) async throws -> QuestionPageScan {
+) async throws -> RecordPageScan {
     if searchQuery.isEmpty, let questions = cachedRecords(.questions, account: account, requireFresh: true, cache: cache) {
-        return consumeUniqueQuestions(questions, into: QuestionPageScan(), consume: consume)
+        return consumeUniqueQuestions(questions, into: RecordPageScan(), consume: consume)
     }
 
-    var scan = QuestionPageScan()
-    var continuation = NextPageContinuation.finished
+    var scan = RecordPageScan()
+    var position = ScanPosition.firstPage
     var tokens = PaginationTokenTracker()
     var records = RecordIdentityTracker()
     while scan.pagesFetched < maxPadPagesToFetch {
-        var query = searchQuery
-        if let item = continuation.queryItem {
-            query.append(item)
-        }
+        let query = searchQuery + position.query
         let response = try await apiGet("/api/questions/", account: account, query: query)
         guard response.ok, let object = jsonObject(response.data) else {
-            scan.error = response
+            scan.outcome = .responseFailure(response)
             return scan
         }
         guard let questions = object["questions"] as? [[String: Any]] else {
-            scan.invalidShape = invalidListResponseMessage(
-                "/api/questions/", expecting: "questions", body: response.body,
+            scan.outcome = .invalidShape(
+                invalidListResponseMessage("/api/questions/", expecting: "questions", body: response.body),
             )
             return scan
         }
@@ -602,7 +595,7 @@ private func fetchAllQuestions(
             case .accepted: unique.append(question)
             case .duplicate: continue
             case .invalid:
-                scan.recordError = "Question pagination returned a record without a positive id; the scan is incomplete."
+                scan.outcome = .invalidRecord("Question pagination returned a record without a positive id; the scan is incomplete.")
                 return scan
             }
         }
@@ -619,25 +612,25 @@ private func fetchAllQuestions(
             return finalizeQuestionScan(scan)
         case let .page(next), let .cursor(next):
             guard tokens.accept(nextContinuation) else {
-                scan.paginationError = "Question pagination repeated next_page token \"\(next)\"; the scan is incomplete."
+                scan.outcome = .invalidPagination("Question pagination repeated next_page token \"\(next)\"; the scan is incomplete.")
                 return scan
             }
-            continuation = nextContinuation
+            position = .continuation(nextContinuation)
         case .malformed:
-            scan.paginationError = "Question pagination returned a malformed next_page; the scan is incomplete."
+            scan.outcome = .invalidPagination("Question pagination returned a malformed next_page; the scan is incomplete.")
             return scan
         }
     }
 
-    scan.truncated = true
+    scan.outcome = .truncated
     return scan
 }
 
 private func consumeUniqueQuestions(
     _ questions: [[String: Any]],
-    into scan: QuestionPageScan,
+    into scan: RecordPageScan,
     consume: ([[String: Any]]) -> Void,
-) -> QuestionPageScan {
+) -> RecordPageScan {
     var scan = scan
     var records = RecordIdentityTracker()
     var unique: [[String: Any]] = []
@@ -646,7 +639,7 @@ private func consumeUniqueQuestions(
         case .accepted: unique.append(question)
         case .duplicate: continue
         case .invalid:
-            scan.recordError = "Question pagination returned a record without a positive id; the scan is incomplete."
+            scan.outcome = .invalidRecord("Question pagination returned a record without a positive id; the scan is incomplete.")
             return scan
         }
     }
@@ -656,11 +649,11 @@ private func consumeUniqueQuestions(
     return scan
 }
 
-private func finalizeQuestionScan(_ scan: QuestionPageScan) -> QuestionPageScan {
+private func finalizeQuestionScan(_ scan: RecordPageScan) -> RecordPageScan {
     var scan = scan
     if let total = scan.totalReported, total > scan.scanned {
-        scan.paginationError = "Question pagination ended early: the API reported \(total) questions but only "
-            + "\(scan.scanned) were reached; the scan is incomplete."
+        scan.outcome = .invalidPagination("Question pagination ended early: the API reported \(total) questions but only "
+            + "\(scan.scanned) were reached; the scan is incomplete.")
     }
     return scan
 }
@@ -732,17 +725,8 @@ func countQuestions(
             }
         }
     }
-    if let error = scan.error {
-        return toolResult(error)
-    }
-    if let message = scan.invalidShape {
-        return errorResult(message)
-    }
-    if let message = scan.paginationError {
-        return errorResult(message)
-    }
-    if let message = scan.recordError {
-        return errorResult(message)
+    if let failure = scan.failure {
+        return failure
     }
 
     var result: [String: Any] = [
@@ -837,17 +821,8 @@ func aggregateQuestionsTool(
         matched += page.count
         accumulateCounts(&accumulation, pads: page, field: field)
     }
-    if let error = scan.error {
-        return toolResult(error)
-    }
-    if let message = scan.invalidShape {
-        return errorResult(message)
-    }
-    if let message = scan.paginationError {
-        return errorResult(message)
-    }
-    if let message = scan.recordError {
-        return errorResult(message)
+    if let failure = scan.failure {
+        return failure
     }
 
     let capped = topGroups(accumulation.counts, limit: maxReturnedAggregateGroups)
