@@ -37,7 +37,9 @@ private struct RecordPageScan {
     var outcome = Outcome.complete
 
     var truncated: Bool {
-        if case .truncated = outcome { return true }
+        if case .truncated = outcome {
+            return true
+        }
         return false
     }
 
@@ -89,7 +91,7 @@ private func fetchAllPads(
         }
         guard let pads = object["pads"] as? [[String: Any]] else {
             scan.outcome = .invalidShape(
-                invalidListResponseMessage("/api/pads/", expecting: "pads", body: response.body)
+                invalidListResponseMessage("/api/pads/", expecting: "pads", body: response.body),
             )
             return scan
         }
@@ -294,7 +296,9 @@ func countPads(
             }
         }
     }
-    if let failure = scan.failure { return failure }
+    if let failure = scan.failure {
+        return failure
+    }
 
     var result: [String: Any] = [
         "matched": matched,
@@ -443,7 +447,9 @@ func aggregatePadsTool(
         matched += page.count
         accumulateCounts(&accumulation, pads: page, field: field)
     }
-    if let failure = scan.failure { return failure }
+    if let failure = scan.failure {
+        return failure
+    }
 
     let capped = topGroups(accumulation.counts, limit: maxReturnedAggregateGroups)
     let groups: [[String: Any]] = capped.map { ["value": $0.value, "count": $0.count] }
@@ -578,7 +584,7 @@ private func fetchAllQuestions(
         }
         guard let questions = object["questions"] as? [[String: Any]] else {
             scan.outcome = .invalidShape(
-                invalidListResponseMessage("/api/questions/", expecting: "questions", body: response.body)
+                invalidListResponseMessage("/api/questions/", expecting: "questions", body: response.body),
             )
             return scan
         }
@@ -719,7 +725,9 @@ func countQuestions(
             }
         }
     }
-    if let failure = scan.failure { return failure }
+    if let failure = scan.failure {
+        return failure
+    }
 
     var result: [String: Any] = [
         "matched": matched,
@@ -813,7 +821,9 @@ func aggregateQuestionsTool(
         matched += page.count
         accumulateCounts(&accumulation, pads: page, field: field)
     }
-    if let failure = scan.failure { return failure }
+    if let failure = scan.failure {
+        return failure
+    }
 
     let capped = topGroups(accumulation.counts, limit: maxReturnedAggregateGroups)
     let groups: [[String: Any]] = capped.map { ["value": $0.value, "count": $0.count] }
