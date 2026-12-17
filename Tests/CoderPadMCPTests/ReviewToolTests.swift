@@ -38,3 +38,30 @@ import Testing
     let invalid = try await provider.callTool("screen_playback_events", arguments: ["test": .int(1), "question": .string("bad")])
     #expect(invalid.isError == true)
 }
+
+@Test func `artifact links require selection`() async throws {
+    let url = try #require(URL(string: "https://app.coderpad.io"))
+    let account = try MCPAccount(id: "main", name: "Main", apiKey: "test", baseURL: url,
+                                 screenAPIKey: nil, screenRegion: "us", allowWrites: false)
+    let loader: InterviewRequest = { method, path, selected, _, _, limit in
+        #expect(method == "GET")
+        #expect(path == "/api/pads/example/artifacts")
+        #expect(selected.id == "main")
+        #expect(limit > 0)
+        return APIResponse(status: 200, body: #"{"artifacts":[{"name":"file","signed_url":"https://example.org/private"}]}"#)
+    }
+    let accounts = try MCPAccountSet(accounts: [account], defaultName: account.id, allowWrites: false)
+    let provider = CoderPadProvider(accountSet: accounts, interviewRequest: loader)
+    let args: [String: Value] = ["pad": .string("example")]
+    let listing = try await provider.callTool("list_pad_artifacts", arguments: args)
+    let selection = try await provider.callTool("list_pad_artifacts", arguments: args.merging(["artifact": .string("file")]) { $1 })
+    guard case let .text(summary, _, _) = listing.content.first,
+          case let .text(detail, _, _) = selection.content.first
+    else {
+        Issue.record("Artifact responses must be text")
+        return
+    }
+    #expect(summary.contains("file"))
+    #expect(!summary.contains("private"))
+    #expect(detail.contains("private"))
+}
