@@ -21,7 +21,7 @@ func dispatchScreenOrWrite(
         return try await reviewTool(operation, arguments: arguments ?? [:], account: account, cache: cache)
     }
     if let error = writeArgumentValidationError(name: name, arguments: arguments) {
-        return errorResult(error)
+        return .error(error)
     }
 
     switch name {
@@ -48,7 +48,7 @@ func dispatchScreenOrWrite(
 
     case "screen_list_campaigns":
         if let error = unknownArgumentError(arguments, allowed: [mcpAccountArgument]) {
-            return errorResult(error)
+            return .error(error)
         }
         return try await toolResult(screenGet("/campaigns", account: account))
 
@@ -67,7 +67,7 @@ func dispatchScreenOrWrite(
 
     case "update_pad":
         guard let pad = validatedPadID(stringArgument(arguments, "pad")) else {
-            return errorResult("pad must be a positive id or a non-empty slug.")
+            return .error("pad must be a positive id or a non-empty slug.")
         }
         let result = try await updatePad(id: pad, arguments: arguments, account: account)
         return await invalidating(
@@ -85,7 +85,7 @@ func dispatchScreenOrWrite(
 
     case "update_question":
         guard let question = positiveID(strictIntArgument(arguments, "question")) else {
-            return errorResult("question must be a positive integer.")
+            return .error("question must be a positive integer.")
         }
         let result = try await updateQuestion(id: question, arguments: arguments, account: account)
         return await invalidating(
@@ -94,10 +94,7 @@ func dispatchScreenOrWrite(
         )
 
     default:
-        return CallTool.Result(
-            content: [.text(text: "Unknown tool: \(name)", annotations: nil, _meta: nil)],
-            isError: true,
-        )
+        return .error("Unknown tool: \(name)")
     }
 }
 
@@ -151,26 +148,26 @@ private func screenListTests(
         arguments,
         allowed: [mcpAccountArgument, "campaignId", "candidateEmail", "start", "limit"],
     ) {
-        return errorResult(error)
+        return .error(error)
     }
     if let invalid = invalidPresentStringArgument(arguments, names: ["candidateEmail"]) {
-        return errorResult("\(invalid) must be a string.")
+        return .error("\(invalid) must be a string.")
     }
     if let campaign = strictIntArgument(arguments, "campaignId"), positiveScreenID(campaign) == nil {
-        return errorResult("campaignId must be a positive int32.")
+        return .error("campaignId must be a positive int32.")
     }
     if arguments?["campaignId"] != nil, strictIntArgument(arguments, "campaignId") == nil {
-        return errorResult("campaignId must be a positive int32.")
+        return .error("campaignId must be a positive int32.")
     }
     if let error = screenPaginationValidationError(
         start: strictIntArgument(arguments, "start"),
         limit: strictIntArgument(arguments, "limit"),
     ) {
-        return errorResult(error)
+        return .error(error)
     }
     let rawCandidateEmail = stringArgument(arguments, "candidateEmail")
     if let error = screenCandidateEmailValidationError(rawCandidateEmail) {
-        return errorResult(error)
+        return .error(error)
     }
     return try await toolResult(screenGet(
         "/tests",
@@ -184,15 +181,15 @@ private func screenGetTest(
     account: MCPAccount,
 ) async throws -> CallTool.Result {
     if let error = unknownArgumentError(arguments, allowed: [mcpAccountArgument, "test", "withCommunityStats"]) {
-        return errorResult(error)
+        return .error(error)
     }
     guard let test = positiveScreenID(strictIntArgument(arguments, "test")) else {
-        return errorResult("test must be a positive int32.")
+        return .error("test must be a positive int32.")
     }
     var query: [URLQueryItem] = []
     if let value = arguments?["withCommunityStats"] {
         guard case let .bool(enabled) = value else {
-            return errorResult("withCommunityStats must be a boolean.")
+            return .error("withCommunityStats must be a boolean.")
         }
         query.append(URLQueryItem(name: "withCommunityStats", value: enabled ? "true" : "false"))
     }
@@ -219,7 +216,7 @@ private func screenTestQuery(_ arguments: [String: Value]?, candidateEmail: Stri
 private func languageCatalogue(name: String, arguments: [String: Value]?, account: MCPAccount) async throws -> CallTool.Result {
     let allowed: Set<String> = name == "list_languages" ? [mcpAccountArgument] : [mcpAccountArgument, "language"]
     if let error = unknownArgumentError(arguments, allowed: allowed) {
-        return errorResult(error)
+        return .error(error)
     }
     if name == "list_languages" {
         return try await toolResult(apiGet("/api/languages", account: account))
@@ -228,6 +225,6 @@ private func languageCatalogue(name: String, arguments: [String: Value]?, accoun
         guard let language = try questionProjectLanguage(arguments) else { return missingArgument("language") }
         return try await toolResult(apiGet("/api/languages/\(language)", account: account))
     } catch let error as QuestionProjectInputError {
-        return errorResult(error.message)
+        return .error(error.message)
     }
 }

@@ -42,12 +42,12 @@ struct ScreenProjectArchiveResourceTests {
             "account": .string(accountID), "test": .int(42), "question": .string(questionID.uppercased()),
         ])
         #expect(link.isError != true)
-        guard case let .resourceLink(linkURI, name, _, _, mimeType, _)? = link.content.first else {
+        guard case let .resourceLink(resource)? = link.content.first else {
             throw CocoaError(.coderReadCorrupt)
         }
-        #expect(linkURI == uri)
-        #expect(name == "candidate-project-42-\(questionID).tar.gz")
-        #expect(mimeType == "application/gzip")
+        #expect(resource.uri == uri)
+        #expect(resource.name == "candidate-project-42-\(questionID).tar.gz")
+        #expect(resource.mimeType == "application/gzip")
         let archive = try archiveData()
         let probe = ProjectArchiveProbe()
         let loader: ScreenResponseRequest = { request, limit in
@@ -63,14 +63,13 @@ struct ScreenProjectArchiveResourceTests {
             return try response(request, status: 200, data: archive)
         }
         let result = try await ProviderRequestContext.$screenResponse.withValue(loader) {
-            try await provider.readResource(linkURI)
+            try await provider.readResource(resource.uri)
         }
         let content = try #require(result.contents.first)
         #expect(result.contents.count == 1)
         #expect(content.uri == uri)
-        #expect(content.text == nil)
         #expect(content.mimeType == "application/gzip")
-        #expect(content.blob == archive.base64EncodedString())
+        #expect(content.body == .blob(archive))
         #expect(await probe.captured().count == 1)
         let encoded = try JSONEncoder().encode(result)
         #expect(try JSONDecoder().decode(ReadResource.Result.self, from: encoded) == result)
@@ -165,13 +164,13 @@ struct ScreenProjectArchiveResourceTests {
     }
 
     @Test
-    func `binary templates and links require Screen but no write opt-in`() async throws {
+    func `binary templates and links require Screen but no write opt-in`() throws {
         let provider = try provider()
-        let tools = await provider.tools()
+        let tools = provider.tools
         let tool = try #require(tools.first { $0.name == "screen_project_archive" })
         #expect(tool.annotations.readOnlyHint == true)
         #expect(tool.annotations.destructiveHint == false)
-        let templates = await provider.resourceTemplates()
+        let templates = resourceTemplates(for: provider.accountSet)
         #expect(templates.last?.uriTemplate == "coderpad://account/{account}/screen-project/{test}/{question}")
         #expect(templates.last?.mimeType == "application/gzip")
         let question = try #require(UUID(uuidString: questionID))

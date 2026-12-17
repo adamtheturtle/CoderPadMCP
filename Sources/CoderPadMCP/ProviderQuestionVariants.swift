@@ -24,15 +24,15 @@ func dispatchQuestionVariant(
         allowed.formUnion(["language", "solution", "contents", "file_contents", "dry_run"])
     }
     if let error = unknownArgumentError(arguments, allowed: allowed) {
-        return errorResult(error)
+        return .error(error)
     }
     guard let question = positiveID(strictIntArgument(arguments, "question")) else {
-        return errorResult("question must be a positive integer.")
+        return .error("question must be a positive integer.")
     }
     var path = "/api/questions/\(question)/variants"
     if single {
         guard let variant = positiveID(strictIntArgument(arguments, "variant")) else {
-            return errorResult("variant must be a positive integer.")
+            return .error("variant must be a positive integer.")
         }
         path += "/\(variant)"
     }
@@ -43,7 +43,7 @@ func dispatchQuestionVariant(
     do {
         body = try variantMutationBody(arguments, creating: !single)
     } catch let error as VariantInputError {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     let method = single ? "PUT" : "POST"
     if strictDryRunArgument(arguments) == .value(true) {

@@ -35,13 +35,6 @@ private let knownToolNames = Set(
 
 // MARK: - Result helpers
 
-func missingArgument(_ name: String) -> CallTool.Result {
-    CallTool.Result(
-        content: [.text(text: "Missing required argument: \(name)", annotations: nil, _meta: nil)],
-        isError: true,
-    )
-}
-
 private func writesDisabled(accountSet: MCPAccountSet, account: MCPAccount) -> CallTool.Result {
     let text = if !accountSet.allowWrites {
         "Writes are disabled globally. Enable them with \"allow_writes\": true in the "
@@ -52,22 +45,15 @@ private func writesDisabled(accountSet: MCPAccountSet, account: MCPAccount) -> C
     } else {
         "Writes are disabled for this account."
     }
-    return CallTool.Result(
-        content: [.text(text: text, annotations: nil, _meta: nil)],
-        isError: true,
-    )
+    return .error(text)
 }
 
 private func unknownAccount(_ requested: String?, accountSet: MCPAccountSet) -> CallTool.Result {
     let names = accountSet.accounts.map { "\($0.id) (\($0.name))" }.joined(separator: ", ")
     let shown = boundedDiagnostic(requested ?? "")
-    return CallTool.Result(
-        content: [.text(
-            text: "No account matches \"\(shown)\". Available accounts: \(names). "
-                + "Prefer a stable id from list_accounts.",
-            annotations: nil, _meta: nil,
-        )],
-        isError: true,
+    return .error(
+        "No account matches \"\(shown)\". Available accounts: \(names). "
+            + "Prefer a stable id from list_accounts.",
     )
 }
 
@@ -118,7 +104,7 @@ func invalidating(
     cache: CoderPadMCPCache?,
     dryRun: Bool,
 ) async -> CallTool.Result {
-    if result.isError != true, !dryRun {
+    if !result.isError, !dryRun {
         await cache?.invalidate(kind, account.id)
     }
     return result
@@ -139,11 +125,6 @@ func unknownArgumentError(
 
 // MARK: - Server
 
-/// The CoderPad provider for MCPKit's `MCPServer`: it advertises the CoderPad
-/// catalogue, prompts and resources, and runs the tool dispatch + resource reads against
-/// the configured accounts. The generic server wiring (handler registration, the
-/// PromptError mapping, stdio) is the shared `MCPServer`; only this CoderPad-specific
-/// behaviour lives here, identical to the in-app server's provider.
 /// A completed tool call suitable for privacy-preserving host activity logs.
 public struct CoderPadMCPActivity: Sendable {
     public let tool: String
@@ -167,7 +148,7 @@ public struct CoderPadMCPActivity: Sendable {
     }
 }
 
-public struct CoderPadProvider: MCPToolProvider {
+public struct CoderPadProvider: Sendable {
     public let accountSet: MCPAccountSet
     private let cache: CoderPadMCPCache?
     private let activity: (@Sendable (CoderPadMCPActivity) -> Void)?
@@ -203,7 +184,7 @@ public struct CoderPadProvider: MCPToolProvider {
         self.archiveInput = archiveInput ?? fileArchiveInput
     }
 
-    public func tools() async -> [Tool] {
+    public var tools: [Tool] {
         let screenEnabled = accountSet.anyScreenEnabled
         let writesEnabled = accountSet.anyWritesEnabled
         return availableTools(
@@ -217,7 +198,7 @@ public struct CoderPadProvider: MCPToolProvider {
 
     public func callTool(_ name: String, arguments: [String: Value]?) async throws -> CallTool.Result {
         guard knownToolNames.contains(name) else {
-            let result = errorResult("Unknown tool: \(name)")
+            let result = CallTool.Result.error("Unknown tool: \(name)")
             record(name: name, account: nil, result: result)
             return result
         }
@@ -243,7 +224,7 @@ public struct CoderPadProvider: MCPToolProvider {
             let reason = accountRequiredForScreen
                 ? "the default account has no Screen key"
                 : "writes are disabled on the default account"
-            let result = errorResult(
+            let result = CallTool.Result.error(
                 "account is required because \(reason). Pass a stable id from list_accounts.",
             )
             record(name: name, account: nil, result: result)
@@ -263,7 +244,7 @@ public struct CoderPadProvider: MCPToolProvider {
             return result
         }
         if writeToolNames.contains(name), strictDryRunArgument(arguments) == .invalid {
-            let result = errorResult("dry_run must be a boolean (true or false).")
+            let result = CallTool.Result.error("dry_run must be a boolean (true or false).")
             record(name: name, account: account, result: result)
             return result
         }
@@ -285,7 +266,7 @@ public struct CoderPadProvider: MCPToolProvider {
     }
 
     private func record(name: String, account: MCPAccount?, result: CallTool.Result) {
-        let failureReason: String? = if result.isError == true,
+        let failureReason: String? = if result.isError,
                                         case let .text(text, _, _)? = result.content.first
         {
             // Activity logs must not retain unbounded caller-controlled fragments (#169).
@@ -297,26 +278,9 @@ public struct CoderPadProvider: MCPToolProvider {
             tool: name,
             accountID: account?.id,
             accountName: account?.name,
-            succeeded: result.isError != true,
+            succeeded: !result.isError,
             failureReason: failureReason,
         ))
-    }
-
-    public func prompts() async -> [Prompt] {
-        interviewPrompts
-    }
-
-    public func getPrompt(_ name: String, arguments: [String: String]?) async throws -> GetPrompt.Result {
-        try renderPrompt(name: name, arguments: arguments)
-    }
-
-    public func resources() async -> [Resource] {
-        staticResources(for: accountSet)
-    }
-
-    public func resourceTemplates() async -> [Resource.Template] {
-        // Qualified: the unqualified name resolves to this method, not the core helper.
-        CoderPadMCP.resourceTemplates(for: accountSet)
     }
 
     public func readResource(_ uri: String) async throws -> ReadResource.Result {
@@ -363,7 +327,7 @@ private func dispatch(
     cache: CoderPadMCPCache?,
 ) async throws -> CallTool.Result {
     if let invalid = invalidIntegerArgument(arguments, names: integerArgumentNames(forTool: name)) {
-        return errorResult("\(invalid) must be an integer without a fractional part.")
+        return .error("\(invalid) must be an integer without a fractional part.")
     }
 
     switch name {
@@ -378,7 +342,7 @@ private func dispatch(
 
     case "get_pad":
         guard let pad = validatedPadID(stringArgument(arguments, "pad")) else {
-            return errorResult("pad must be a positive id or a non-empty slug.")
+            return .error("pad must be a positive id or a non-empty slug.")
         }
 
         return try await getRecord(
@@ -392,7 +356,7 @@ private func dispatch(
 
     case "get_pad_code":
         guard let pad = validatedPadID(stringArgument(arguments, "pad")) else {
-            return errorResult("pad must be a positive id or a non-empty slug.")
+            return .error("pad must be a positive id or a non-empty slug.")
         }
 
         return try await getPadCode(
@@ -424,7 +388,7 @@ private func dispatch(
 
     case "get_question":
         guard let question = positiveID(strictIntArgument(arguments, "question")) else {
-            return errorResult("question must be a positive integer.")
+            return .error("question must be a positive integer.")
         }
 
         return try await getRecord(
@@ -541,14 +505,11 @@ private func padCodeJSON(id: String, maxFileChars: Int?, account: MCPAccount) as
 private func getPadCode(id: String, maxFileChars: Int?, account: MCPAccount) async throws -> CallTool.Result {
     do {
         let json = try await padCodeJSON(id: id, maxFileChars: maxFileChars, account: account)
-        return CallTool.Result(content: [.text(text: json, annotations: nil, _meta: nil)], isError: nil)
+        return .text(json)
     } catch is CancellationError {
         throw CancellationError()
     } catch {
-        return CallTool.Result(
-            content: [.text(text: error.localizedDescription, annotations: nil, _meta: nil)],
-            isError: true,
-        )
+        return .error(error.localizedDescription)
     }
 }
 
@@ -611,34 +572,34 @@ func dryRunResult(method: String, path: String, body: [String: Any]) -> CallTool
 func createPad(arguments: [String: Value]?, account: MCPAccount) async throws -> CallTool.Result {
     let title = optionalString(arguments, "title")
     if let error = padTitleValidationError(title) {
-        return errorResult(error)
+        return .error(error)
     }
     let rawOwnerEmail = stringArgument(arguments, "owner_email")
     if let error = ownerEmailValidationError(rawOwnerEmail) {
-        return errorResult(error)
+        return .error(error)
     }
     let ownerEmail = rawOwnerEmail.flatMap { $0.isEmpty ? nil : $0 }
     let rawLanguage = optionalString(arguments, "language")
     if let error = createPadLanguageValidationError(rawLanguage) {
-        return errorResult(error)
+        return .error(error)
     }
     let language = validatedCreatePadLanguage(rawLanguage)
     if let error = padSeedValidationError(
         questionID: strictIntArgument(arguments, "question_id"),
         contents: presentWriteString(arguments, "contents"),
     ) {
-        return errorResult(error)
+        return .error(error)
     }
     let teamID = optionalString(arguments, "team_id")
     if let error = teamIDValidationError(teamID) {
-        return errorResult(error)
+        return .error(error)
     }
 
     var body: [String: Any]
     do {
         body = try padControlBody(arguments, creating: true)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     if let title {
         body["title"] = title
@@ -666,12 +627,12 @@ func createPad(arguments: [String: Value]?, account: MCPAccount) async throws ->
     do {
         if let files = try questionFilesJSONString(arguments) {
             guard strictIntArgument(arguments, "question_id") == nil else {
-                return errorResult("question_id and file_contents are mutually exclusive.")
+                return .error("question_id and file_contents are mutually exclusive.")
             }
             body["file_contents"] = files
         }
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
 
     if strictDryRunArgument(arguments) == .value(true) {
@@ -683,22 +644,22 @@ func createPad(arguments: [String: Value]?, account: MCPAccount) async throws ->
 func updatePad(id: String, arguments: [String: Value]?, account: MCPAccount) async throws -> CallTool.Result {
     let title = presentWriteString(arguments, "title")
     if let error = padUpdateTitleValidationError(title) {
-        return errorResult(error)
+        return .error(error)
     }
     let owner = presentWriteString(arguments, "owner_email")
     if let error = padUpdateOwnerEmailValidationError(owner) {
-        return errorResult(error)
+        return .error(error)
     }
     let rawLanguage = presentWriteString(arguments, "language")
     if let error = createPadLanguageValidationError(rawLanguage) {
-        return errorResult(error)
+        return .error(error)
     }
     let language = validatedCreatePadLanguage(rawLanguage)
     var body: [String: Any]
     do {
         body = try padControlBody(arguments, creating: false)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     if let title {
         body["title"] = title
@@ -731,7 +692,7 @@ func createQuestion(
     do {
         language = try questionProjectLanguage(arguments)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     var question: [String: Any] = ["title": title]
     if let language {
@@ -742,13 +703,13 @@ func createQuestion(
             question["file_contents"] = files
         }
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     var body: [String: Any]
     do {
         body = try questionSettingBody(arguments)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     body["question"] = question
     if let description = presentWriteString(arguments, "description") {
@@ -762,7 +723,7 @@ func createQuestion(
     }
 
     if let error = questionWriteBodySizeError(body) {
-        return errorResult(error)
+        return .error(error)
     }
     if strictDryRunArgument(arguments) == .value(true) {
         return dryRunResult(method: "POST", path: "/api/questions/", body: body)
@@ -777,13 +738,13 @@ func updateQuestion(
 ) async throws -> CallTool.Result {
     let title = presentWriteString(arguments, "title")
     if let error = questionTitleValidationError(title) {
-        return errorResult(error)
+        return .error(error)
     }
     let language: String?
     do {
         language = try questionProjectLanguage(arguments)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     var question: [String: Any] = [:]
     if let title {
@@ -797,13 +758,13 @@ func updateQuestion(
             question["file_contents"] = files
         }
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     var body: [String: Any]
     do {
         body = try questionSettingBody(arguments)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     if !question.isEmpty {
         body["question"] = question
@@ -822,7 +783,7 @@ func updateQuestion(
     }
 
     if let error = questionWriteBodySizeError(body) {
-        return errorResult(error)
+        return .error(error)
     }
     if strictDryRunArgument(arguments) == .value(true) {
         return dryRunResult(method: "PUT", path: "/api/questions/\(id)", body: body)

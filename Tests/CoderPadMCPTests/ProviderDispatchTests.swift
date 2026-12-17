@@ -542,7 +542,7 @@ struct ProviderDispatchTests {
             },
         )
 
-        let tools = await provider.tools()
+        let tools = provider.tools
         let screenTool = try #require(tools.first { $0.name == "screen_list_campaigns" })
         #expect(requiredKeys(of: screenTool).contains("account"))
 
@@ -577,7 +577,7 @@ struct ProviderDispatchTests {
             },
         )
 
-        let tools = await provider.tools()
+        let tools = provider.tools
         let create = try #require(tools.first { $0.name == "create_question" })
         #expect(requiredKeys(of: create).contains("account"))
 

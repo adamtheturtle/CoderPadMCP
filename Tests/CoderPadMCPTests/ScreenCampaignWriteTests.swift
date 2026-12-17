@@ -139,7 +139,7 @@ struct ScreenCampaignWriteTests {
     func `both Screen and write capabilities must belong to the selected account`() async throws {
         for (screen, writes) in [(false, true), (true, false), (false, false)] {
             let provider = try provider(screen: screen, writes: writes)
-            let tools = await provider.tools()
+            let tools = provider.tools
             #expect(tools.first { $0.name == "screen_create_campaign" } == nil)
             var arguments = completeArguments()
             arguments["dry_run"] = .bool(true)
@@ -149,7 +149,7 @@ struct ScreenCampaignWriteTests {
         #expect(availableTools(screenEnabled: true, writesEnabled: false, screenWritesEnabled: true)
             .first { $0.name == "screen_create_campaign" } == nil)
         let enabled = try provider()
-        let tool = try #require(await enabled.tools().first { $0.name == "screen_create_campaign" })
+        let tool = try #require(enabled.tools.first { $0.name == "screen_create_campaign" })
         #expect(tool.annotations.readOnlyHint == false)
         #expect(tool.annotations.destructiveHint == false)
         let url = try #require(URL(string: "https://configured.example"))
@@ -158,7 +158,7 @@ struct ScreenCampaignWriteTests {
         let reader = try MCPAccount(id: "reader", name: "Reader", apiKey: "reader-key", baseURL: url,
                                     screenAPIKey: "read-only-key", screenRegion: "us", allowWrites: false)
         let split = try CoderPadProvider(accountSet: MCPAccountSet(accounts: [writer, reader], defaultName: writer.id, allowWrites: true))
-        #expect(await split.tools().first { $0.name == "screen_create_campaign" } == nil)
+        #expect(split.tools.first { $0.name == "screen_create_campaign" } == nil)
     }
 
     @Test(arguments: ["us", "eu"])
@@ -169,7 +169,7 @@ struct ScreenCampaignWriteTests {
         let chosen = try MCPAccount(id: "chosen", name: "Chosen", apiKey: "chosen-interview-key", baseURL: url,
                                     screenAPIKey: "chosen-screen-key", screenRegion: region, allowWrites: true)
         let provider = try CoderPadProvider(accountSet: MCPAccountSet(accounts: [other, chosen], defaultName: other.id, allowWrites: true))
-        let tool = try #require(await provider.tools().first { $0.name == "screen_create_campaign" })
+        let tool = try #require(provider.tools.first { $0.name == "screen_create_campaign" })
         guard case let .object(schema) = tool.inputSchema else { throw CocoaError(.coderReadCorrupt) }
         #expect(schema["required"] == .array([.string("name"), .string("questions"), .string("account")]))
         let loader: ScreenResponseRequest = { request, _ in

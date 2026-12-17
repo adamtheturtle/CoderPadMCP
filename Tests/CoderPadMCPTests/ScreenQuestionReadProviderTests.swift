@@ -123,7 +123,7 @@ struct ScreenQuestionReadProviderTests {
     @Test
     func `screen tools require an account selector when only another account has credentials`() async throws {
         let provider = try provider()
-        let tools = await provider.tools()
+        let tools = provider.tools
         for name in ["screen_list_questions", "screen_get_question", "screen_question_insights"] {
             let tool = try #require(tools.first { $0.name == name })
             guard case let .object(schema) = tool.inputSchema else { throw CocoaError(.coderReadCorrupt) }

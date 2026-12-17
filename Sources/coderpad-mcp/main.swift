@@ -1,7 +1,6 @@
 import CoderPadMCP
 import Foundation
 import MCP
-import MCPKit
 
 private let environment = ProcessInfo.processInfo.environment
 
@@ -15,5 +14,7 @@ do {
 }
 
 let provider = CoderPadProvider(accountSet: accountSet)
-let server = MCPServer(name: "CoderPad MCP", version: coderPadMCPVersion, provider: provider)
-try await server.run(transport: StdioTransport())
+let server = Server(name: "CoderPad MCP", version: coderPadMCPVersion)
+try await provider.register(on: server)
+try await server.start(transport: StdioTransport())
+try await server.waitUntilFinished()

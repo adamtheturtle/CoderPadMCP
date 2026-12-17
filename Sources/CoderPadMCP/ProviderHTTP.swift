@@ -105,18 +105,18 @@ func toolResult(_ response: APIResponse) -> CallTool.Result {
     guard response.ok else {
         if response.status == 0 {
             let category = TransportFailureCategory(rawValue: response.body) ?? .requestFailed
-            return errorResult("Transport failure: \(category.rawValue)")
+            return .error("Transport failure: \(category.rawValue)")
         }
-        return errorResult(sanitizedHTTPErrorMessage(status: response.status, body: response.body))
+        return .error(sanitizedHTTPErrorMessage(status: response.status, body: response.body))
     }
     guard isValidJSONObjectOrArray(response.data) else {
-        return errorResult("CoderPad returned an invalid JSON response.")
+        return .error("CoderPad returned an invalid JSON response.")
     }
     if let message = apiErrorEnvelopeMessage(in: response.data) {
-        return errorResult(message)
+        return .error(message)
     }
 
-    return CallTool.Result(content: [.text(text: response.body, annotations: nil, _meta: nil)], isError: nil)
+    return .text(response.body)
 }
 
 /// Performs an authenticated write (POST/PUT) against an account with a JSON body.

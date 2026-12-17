@@ -6,9 +6,9 @@ private struct CreatedScreenCampaign: Decodable {
 }
 
 func screenCreateCampaign(_ arguments: [String: Value]?, account: MCPAccount) async throws -> CallTool.Result {
-    guard account.screenEnabled else { return errorResult("CoderPad Screen is not configured for this account.") }
+    guard account.screenEnabled else { return .error("CoderPad Screen is not configured for this account.") }
     if let error = unknownArgumentError(arguments, allowed: [mcpAccountArgument, "name", "questions", "settings", "team_id", "dry_run"]) {
-        return errorResult(error)
+        return .error(error)
     }
     var fields = arguments ?? [:]
     fields.removeValue(forKey: mcpAccountArgument)
@@ -19,16 +19,16 @@ func screenCreateCampaign(_ arguments: [String: Value]?, account: MCPAccount) as
         guard let validated = try screenWriteValue(.object(fields), schema: screenCampaignCreateSchema,
                                                    path: "campaign", budget: &budget) as? [String: Any]
         else {
-            return errorResult("Campaign encoding failed.")
+            return .error("Campaign encoding failed.")
         }
         body = validated
         try validateCampaignEntries(body)
         try validateCampaignSettings(body)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     guard let data = try? JSONSerialization.data(withJSONObject: body), data.count <= maxMCPWriteBodyBytes else {
-        return errorResult("The Screen write body exceeds its byte limit.")
+        return .error("The Screen write body exceeds its byte limit.")
     }
     if strictDryRunArgument(arguments) == .value(true) {
         return dryRunResult(method: "POST", path: "/assessment/api/v1.1/campaigns", body: body)
@@ -38,7 +38,7 @@ func screenCreateCampaign(_ arguments: [String: Value]?, account: MCPAccount) as
         guard let created = try? JSONDecoder().decode(CreatedScreenCampaign.self, from: response.data),
               created.id > 0, created.id <= Int(Int32.max)
         else {
-            return errorResult("Screen campaign creation returned no usable integer id.")
+            return .error("Screen campaign creation returned no usable integer id.")
         }
     }
     return toolResult(response)

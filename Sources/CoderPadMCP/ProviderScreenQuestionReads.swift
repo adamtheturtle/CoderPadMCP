@@ -10,21 +10,21 @@ func dispatchScreenQuestionRead(
         do {
             return try await toolResult(screenGet("/questions", account: account, query: screenQuestionListQuery(arguments)))
         } catch let error as ScreenQuestionReadInputError {
-            return errorResult(error.message)
+            return .error(error.message)
         }
     }
     let insights = name == "screen_question_insights"
     let allowed: Set<String> = insights ? [mcpAccountArgument, "question", "programming_language"] : [mcpAccountArgument, "question"]
     if let error = unknownArgumentError(arguments, allowed: allowed) {
-        return errorResult(error)
+        return .error(error)
     }
     guard case let .string(raw)? = arguments?["question"], raw.count == 36, let id = UUID(uuidString: raw) else {
-        return errorResult("question must be a UUID string.")
+        return .error("question must be a UUID string.")
     }
     var query: [URLQueryItem] = []
     if insights, let value = arguments?["programming_language"] {
         guard case let .string(language) = value, validScreenQuestionString(language) else {
-            return errorResult("programming_language must be a nonblank string of at most 200 UTF-8 bytes.")
+            return .error("programming_language must be a nonblank string of at most 200 UTF-8 bytes.")
         }
         query.append(URLQueryItem(name: "programming_language", value: language))
     }

@@ -25,8 +25,6 @@ struct EmptyAccountSetTests {
         #expect(resourceTemplates(for: empty).isEmpty)
 
         let provider = CoderPadProvider(accountSet: empty)
-        #expect(await provider.resources().isEmpty)
-        #expect(await provider.resourceTemplates().isEmpty)
         await #expect(throws: MCPError.self) {
             try await provider.readResource("coderpad://quota")
         }

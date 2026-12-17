@@ -1,5 +1,6 @@
 @testable import CoderPadMCP
 import Foundation
+import MCP
 import Testing
 
 @Suite("Embedding")
@@ -192,5 +193,51 @@ struct EmbeddingTests {
 
         #expect(cache.load(.pads, "acme", true) == expected)
         await cache.invalidate(.pads, "acme")
+    }
+
+    @Test(arguments: [true, false])
+    func `SDK dispatch respects the host feature set`(toolsOnly: Bool) async throws {
+        let accounts = try MCPAccountSet(
+            accounts: [account(id: "acme", allowWrites: false)],
+            defaultName: "acme",
+            allowWrites: false,
+        )
+        let provider = CoderPadProvider(accountSet: accounts, interviewRequest: { _, path, _, _, _, _ in
+            APIResponse(status: 200, body: "{\"path\":\"\(path)\"}")
+        })
+        let server = Server(name: "Test", version: "1")
+        if toolsOnly {
+            await provider.registerTools(on: server)
+        } else {
+            try await provider.register(on: server)
+        }
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
+        let client = Client(name: "Test client", version: "1")
+        try await server.start(transport: serverTransport)
+        _ = try await client.connect(transport: clientTransport)
+
+        let tools = try await client.listTools().tools
+        #expect(Set(tools.map(\.name)) == Set(provider.tools.map(\.name)))
+        let directory = try await client.callTool(name: "list_accounts")
+        #expect(!directory.isError)
+        await #expect(throws: MCPError.self) {
+            try await client.callTool(name: "create_pad")
+        }
+        if toolsOnly {
+            await #expect(throws: MCPError.self) { try await client.listPrompts() }
+            await #expect(throws: MCPError.self) { try await client.listResources() }
+        } else {
+            let prompt = try await client.getPrompt(name: "review_pad_code", arguments: ["pad_id": "abc"])
+            #expect(prompt.messages.count == 1)
+            await #expect(throws: MCPError.self) {
+                try await client.getPrompt(name: "review_pad_code", arguments: ["pad_id": "../bad"])
+            }
+            let quota = try await client.readResource(uri: "coderpad://quota")
+            #expect(quota.contents.first?.body == .text("{\"path\":\"/api/quota\"}"))
+            let pad = try await client.readResource(uri: "coderpad://pad/abc")
+            #expect(pad.contents.first?.body == .text("{\"path\":\"/api/pads/abc\"}"))
+        }
+        await client.disconnect()
+        await server.stop()
     }
 }
