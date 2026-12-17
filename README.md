@@ -221,3 +221,15 @@ Use `list_languages` and `get_language` to inspect available environments and st
 `create_pad` accepts project-template slugs such as `multifile_python` and structured `file_contents` overlays with hidden and deleted flags.
 Starter files, single-file contents, and a question ID are mutually exclusive.
 Use `dry_run: true` to preview a creation request without consuming pad quota.
+
+### Review tools
+
+Use `list_organization_pads`, `list_organization_questions` and `list_organization_users` for organization scope.
+Use `list_pad_feedback` for support reports.
+For catalogue metadata use `list_content_items` and `get_content_vocabulary`.
+Pass a specific artifact name to `list_pad_artifacts` only when its private download link is needed.
+`get_environment_file` takes the environment and the Base64 file ID.
+
+Screen supports `screen_campaign_insights`, `screen_campaign_automation` and `screen_playback_events`.
+Preview writes with `dry_run: true`.
+`screen_set_campaign_automation` replaces the full configuration and `add_external_question` activates a new environment on every call.

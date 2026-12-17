@@ -182,7 +182,7 @@ struct AccountsTests {
     }
 
     @Test
-    func `config base URL rejects plaintext HTTP even with a host`() throws {
+    func `config base URL rejects plaintext HTTP even with a host`() {
         let config: [String: Any] = ["accounts": [
             ["name": "Acme", "api_key": "a", "base_url": "http://coderpad.acme.internal"],
         ]]
