@@ -1,3 +1,5 @@
+import CoderPadToolCore
+
 //
 //  ProviderScreenWrites.swift
 //  CoderPadMCP
@@ -15,6 +17,9 @@ func dispatchScreenOrWrite(
     account: MCPAccount,
     cache: CoderPadMCPCache?,
 ) async throws -> CallTool.Result {
+    if let operation = ReviewOperation.all.first(where: { $0.name == name }) {
+        return try await reviewTool(operation, arguments: arguments ?? [:], account: account, cache: cache)
+    }
     if let error = writeArgumentValidationError(name: name, arguments: arguments) {
         return errorResult(error)
     }

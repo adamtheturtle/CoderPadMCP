@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/adamtheturtle/MCPKit.git",
       "state" : {
-        "revision" : "c038b066c9dbf9132e4433984e02b4912291f5c1",
-        "version" : "0.6.0"
+        "revision" : "9ae089c4738ac47a4d34a63563bf05648c838f0f",
+        "version" : "0.6.1"
       }
     },
     {

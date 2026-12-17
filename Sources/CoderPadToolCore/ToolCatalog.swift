@@ -165,6 +165,7 @@ func writeAnnotations(title: String, destructive: Bool) -> [String: Any] {
 
 /// The always-available read tools.
 public nonisolated(unsafe) let coderPadReadToolDescriptors: [[String: Any]] =
+    ReviewOperation.all.filter { !$0.writes && !$0.name.hasPrefix("screen_") }.map(\.descriptor) +
     [
         mcpToolDescriptor(
             "list_accounts",
@@ -285,6 +286,7 @@ public nonisolated(unsafe) let coderPadReadToolDescriptors: [[String: Any]] =
 
 /// CoderPad Screen (assessments) tools, offered only when a Screen key is set.
 public nonisolated(unsafe) let coderPadScreenToolDescriptors: [[String: Any]] =
+    ReviewOperation.all.filter { $0.name.hasPrefix("screen_") }.map(\.descriptor) +
     [
         mcpToolDescriptor(
             "screen_list_campaigns",
@@ -333,6 +335,7 @@ public nonisolated(unsafe) let coderPadScreenToolDescriptors: [[String: Any]] =
 /// Write tools (create/edit), advertised only when writes are opted in. There is no
 /// delete tool by design (#502): deletion stays a human action in the app.
 public nonisolated(unsafe) let coderPadWriteToolDescriptors: [[String: Any]] =
+    ReviewOperation.all.filter { $0.writes && !$0.name.hasPrefix("screen_") }.map(\.descriptor) +
     [
         mcpToolDescriptor(
             "create_pad",
@@ -461,6 +464,7 @@ public nonisolated(unsafe) let coderPadWriteToolDescriptors: [[String: Any]] =
 /// The names of the write tools, gated on the writes opt-in. One set so the `tools/list`
 /// filter and the call gate can't drift apart.
 public let coderPadWriteToolNames: Set<String> = [
+    "add_external_question", "screen_set_campaign_automation",
     "create_pad", "update_pad", "create_question", "update_question",
     "create_question_variant", "update_question_variant", "screen_create_campaign",
     "screen_create_question", "screen_update_question", "screen_upload_project",
@@ -468,6 +472,7 @@ public let coderPadWriteToolNames: Set<String> = [
 
 /// The names of the Screen tools, advertised only when Screen is configured.
 public let coderPadScreenToolNames: Set<String> = [
+    "screen_campaign_insights", "screen_campaign_automation", "screen_set_campaign_automation", "screen_playback_events",
     "screen_list_campaigns", "screen_list_tests", "screen_get_test", "screen_ai_assist_conversations", "screen_create_campaign",
     "screen_project_archive", "screen_list_questions", "screen_get_question", "screen_question_insights", "screen_create_question",
     "screen_update_question",
