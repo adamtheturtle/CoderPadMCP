@@ -16,8 +16,8 @@ let package = Package(
         .executable(name: "coderpad-mcp", targets: ["coderpad-mcp"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "0.12.1"),
-        .package(url: "https://github.com/adamtheturtle/MCPKit.git", from: "0.5.1"),
+        .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0"),
+        .package(url: "https://github.com/adamtheturtle/MCPKit.git", from: "0.7.0"),
         .package(url: "https://github.com/adamtheturtle/CoderPadKit.git", from: "0.7.0"),
         .package(url: "https://github.com/apple/swift-docc-plugin", from: "1.4.3"),
     ],
@@ -37,7 +37,6 @@ let package = Package(
             dependencies: [
                 "CoderPadMCP",
                 .product(name: "MCP", package: "swift-sdk"),
-                .product(name: "MCPKit", package: "MCPKit"),
             ],
         ),
         .testTarget(name: "CoderPadMCPTests", dependencies: ["CoderPadMCP"]),

@@ -8,6 +8,17 @@
 import Foundation
 import MCP
 
+private func pagingQuery(_ arguments: [String: Value]?) -> [URLQueryItem] {
+    var query: [URLQueryItem] = []
+    if let page = strictIntArgument(arguments, "page") {
+        query.append(URLQueryItem(name: "page", value: String(page)))
+    }
+    if let sort = normalizedPagingSort(stringArgument(arguments, "sort")) {
+        query.append(URLQueryItem(name: "sort", value: sort))
+    }
+    return query
+}
+
 // MARK: - count_pads / aggregate_pads / list_pads_compact (#500)
 
 /// Safety cap on internal paging so a huge org (or a paging bug) can't loop forever.
@@ -50,7 +61,7 @@ private struct RecordPageScan {
         case let .responseFailure(response):
             toolResult(response)
         case let .invalidShape(message), let .invalidRecord(message), let .invalidPagination(message):
-            errorResult(message)
+            .error(message)
         }
     }
 }
@@ -248,10 +259,10 @@ func countPads(
         arguments,
         allowed: [mcpAccountArgument, "owner", "state", "language", "created_after", "created_before"],
     ) {
-        return errorResult(error)
+        return .error(error)
     }
     if let error = padFilterTypeError(arguments) {
-        return errorResult(error)
+        return .error(error)
     }
     let owner = stringArgument(arguments, "owner")
     let state = stringArgument(arguments, "state")
@@ -259,7 +270,7 @@ func countPads(
     let after = stringArgument(arguments, "created_after")
     let before = stringArgument(arguments, "created_before")
     if let error = dateBoundValidationError(after: after, before: before) {
-        return errorResult(error)
+        return .error(error)
     }
     let dateFilterActive = normalizedFilterValue(after) != nil || normalizedFilterValue(before) != nil
 
@@ -345,7 +356,7 @@ private func unfilteredCountFromFirstPage(
                 case .accepted: unique += 1
                 case .duplicate: continue
                 case .invalid:
-                    return errorResult(
+                    return .error(
                         "Pad pagination returned a record without a usable id or slug; the scan is incomplete.",
                     )
                 }
@@ -354,7 +365,7 @@ private func unfilteredCountFromFirstPage(
                 case .accepted: unique += 1
                 case .duplicate: continue
                 case .invalid:
-                    return errorResult(
+                    return .error(
                         "Question pagination returned a record without a positive id; the scan is incomplete.",
                     )
                 }
@@ -374,7 +385,7 @@ private func unfilteredCountFromFirstPage(
         return toolResult(response)
     }
     guard object[recordsKey] is [[String: Any]] else {
-        return errorResult(invalidListResponseMessage(path, expecting: recordsKey, body: response.body))
+        return .error(invalidListResponseMessage(path, expecting: recordsKey, body: response.body))
     }
     guard let total = reportedListTotal(object["total"]) else {
         return nil
@@ -398,21 +409,17 @@ func aggregatePadsTool(
         arguments,
         allowed: [mcpAccountArgument, "group_by", "owner", "state", "language", "created_after", "created_before"],
     ) {
-        return errorResult(error)
+        return .error(error)
     }
 
     guard let field = aggregateField(for: groupBy) else {
-        return CallTool.Result(
-            content: [.text(
-                text: "Unsupported group_by \"\(groupBy)\". Use owner, language, state, or month.",
-                annotations: nil, _meta: nil,
-            )],
-            isError: true,
+        return .error(
+            "Unsupported group_by \"\(groupBy)\". Use owner, language, state, or month.",
         )
     }
 
     if let error = padFilterTypeError(arguments) {
-        return errorResult(error)
+        return .error(error)
     }
     let owner = stringArgument(arguments, "owner")
     let state = stringArgument(arguments, "state")
@@ -420,7 +427,7 @@ func aggregatePadsTool(
     let after = stringArgument(arguments, "created_after")
     let before = stringArgument(arguments, "created_before")
     if let error = dateBoundValidationError(after: after, before: before) {
-        return errorResult(error)
+        return .error(error)
     }
 
     // Built once for the whole list rather than re-normalizing the filter
@@ -488,13 +495,13 @@ func aggregatePadsTool(
 
 func listPads(arguments: [String: Value]?, account: MCPAccount) async throws -> CallTool.Result {
     if let error = pageValidationError(strictIntArgument(arguments, "page")) {
-        return errorResult(error)
+        return .error(error)
     }
     if let error = listSortTypeError(arguments) {
-        return errorResult(error)
+        return .error(error)
     }
     if let error = pagingSortValidationError(stringArgument(arguments, "sort")) {
-        return errorResult(error)
+        return .error(error)
     }
 
     return try await toolResult(apiGet("/api/pads/", account: account, query: pagingQuery(arguments)))
@@ -505,23 +512,23 @@ func listPadsCompact(arguments: [String: Value]?, account: MCPAccount) async thr
         arguments,
         allowed: [mcpAccountArgument, "page", "sort"],
     ) {
-        return errorResult(error)
+        return .error(error)
     }
 
     if let error = pageValidationError(strictIntArgument(arguments, "page")) {
-        return errorResult(error)
+        return .error(error)
     }
     if let error = listSortTypeError(arguments) {
-        return errorResult(error)
+        return .error(error)
     }
     if let error = pagingSortValidationError(stringArgument(arguments, "sort")) {
-        return errorResult(error)
+        return .error(error)
     }
 
     let response = try await apiGet("/api/pads/", account: account, query: pagingQuery(arguments))
     guard response.ok, let object = jsonObject(response.data) else { return toolResult(response) }
     guard let pads = object["pads"] as? [[String: Any]] else {
-        return errorResult(invalidListResponseMessage("/api/pads/", expecting: "pads", body: response.body))
+        return .error(invalidListResponseMessage("/api/pads/", expecting: "pads", body: response.body))
     }
 
     var identities = RecordIdentityTracker()
@@ -667,17 +674,17 @@ func countQuestions(
         arguments,
         allowed: [mcpAccountArgument, "owner", "author", "language", "type", "created_after", "created_before", "text", "pad_types"],
     ) {
-        return errorResult(error)
+        return .error(error)
     }
 
     if let error = questionFilterTypeError(arguments) {
-        return errorResult(error)
+        return .error(error)
     }
     let searchQuery: [URLQueryItem]
     do {
         searchQuery = try questionSearchQuery(arguments)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     let owner = stringArgument(arguments, "owner")
     let author = stringArgument(arguments, "author")
@@ -686,7 +693,7 @@ func countQuestions(
     let after = stringArgument(arguments, "created_after")
     let before = stringArgument(arguments, "created_before")
     if let error = dateBoundValidationError(after: after, before: before) {
-        return errorResult(error)
+        return .error(error)
     }
 
     if searchQuery.isEmpty, !hasActiveQuestionFilters(
@@ -765,27 +772,23 @@ func aggregateQuestionsTool(
         arguments,
         allowed: [mcpAccountArgument, "group_by", "owner", "author", "language", "type", "created_after", "created_before", "text", "pad_types"],
     ) {
-        return errorResult(error)
+        return .error(error)
     }
 
     guard let field = questionAggregateField(for: groupBy) else {
-        return CallTool.Result(
-            content: [.text(
-                text: "Unsupported group_by \"\(groupBy)\". Use owner, author, language, type, or month.",
-                annotations: nil, _meta: nil,
-            )],
-            isError: true,
+        return .error(
+            "Unsupported group_by \"\(groupBy)\". Use owner, author, language, type, or month.",
         )
     }
 
     if let error = questionFilterTypeError(arguments) {
-        return errorResult(error)
+        return .error(error)
     }
     let searchQuery: [URLQueryItem]
     do {
         searchQuery = try questionSearchQuery(arguments)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     let owner = stringArgument(arguments, "owner")
     let author = stringArgument(arguments, "author")
@@ -794,7 +797,7 @@ func aggregateQuestionsTool(
     let after = stringArgument(arguments, "created_after")
     let before = stringArgument(arguments, "created_before")
     if let error = dateBoundValidationError(after: after, before: before) {
-        return errorResult(error)
+        return .error(error)
     }
 
     // Built once for the whole list rather than re-normalizing the filter
@@ -866,7 +869,7 @@ func listQuestions(arguments: [String: Value]?, account: MCPAccount) async throw
     do {
         query = try questionListQuery(arguments)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     return try await toolResult(apiGet("/api/questions/", account: account, query: query))
 }
@@ -876,12 +879,12 @@ func listQuestionsCompact(arguments: [String: Value]?, account: MCPAccount) asyn
     do {
         query = try questionListQuery(arguments)
     } catch {
-        return errorResult(error.message)
+        return .error(error.message)
     }
     let response = try await apiGet("/api/questions/", account: account, query: query)
     guard response.ok, let object = jsonObject(response.data) else { return toolResult(response) }
     guard let questions = object["questions"] as? [[String: Any]] else {
-        return errorResult(invalidListResponseMessage("/api/questions/", expecting: "questions", body: response.body))
+        return .error(invalidListResponseMessage("/api/questions/", expecting: "questions", body: response.body))
     }
 
     var identities = RecordIdentityTracker()

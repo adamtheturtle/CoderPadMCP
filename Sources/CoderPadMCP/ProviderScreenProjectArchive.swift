@@ -8,9 +8,9 @@ import MCP
 public let maximumScreenProjectArchiveBytes = 8 * 1024 * 1024
 
 func screenProjectArchiveLink(_ arguments: [String: Value]?, account: MCPAccount) -> CallTool.Result {
-    guard account.screenEnabled else { return errorResult("CoderPad Screen is not configured for this account.") }
+    guard account.screenEnabled else { return .error("CoderPad Screen is not configured for this account.") }
     if let error = unknownArgumentError(arguments, allowed: [mcpAccountArgument, "test", "question"]) {
-        return errorResult(error)
+        return .error(error)
     }
     let test: Int? = switch arguments?["test"] {
     case let .int(value): value
@@ -20,15 +20,15 @@ func screenProjectArchiveLink(_ arguments: [String: Value]?, account: MCPAccount
     guard let test, test > 0, test <= Int(Int32.max),
           case let .string(rawQuestion)? = arguments?["question"], let question = UUID(uuidString: rawQuestion)
     else {
-        return errorResult("test must be a positive int32 and question must be a UUID.")
+        return .error("test must be a positive int32 and question must be a UUID.")
     }
     let identity = question.uuidString.lowercased()
     let uri = "coderpad://account/\(resourcePathComponent(account.id))/screen-project/\(test)/\(identity)"
-    return CallTool.Result(content: [.resourceLink(
-        uri: uri, name: "candidate-project-\(test)-\(identity).tar.gz", title: "Candidate project archive",
+    return CallTool.Result(content: [.resourceLink(Resource(
+        name: "candidate-project-\(test)-\(identity).tar.gz", uri: uri, title: "Candidate project archive",
         description: "Read this resource to download the tar.gz archive, bounded to 8 MiB. No files are extracted or executed.",
         mimeType: "application/gzip",
-    )])
+    ))])
 }
 
 func readScreenProjectArchive(test: Int, question: UUID, uri: String,

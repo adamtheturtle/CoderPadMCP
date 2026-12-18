@@ -13,7 +13,7 @@ Create and update tools require an explicit opt-in, and deletion is never expose
 ```swift
 .package(
     url: "https://github.com/adamtheturtle/CoderPadMCP.git",
-    from: "0.1.0"
+    from: "0.7.0"
 )
 ```
 
@@ -29,7 +29,7 @@ Add the `CoderPadMCP` product to an application target, or install and run the b
 
 ```swift
 import CoderPadMCP
-import MCPKit
+import MCP
 
 let account = try MCPAccount(
     name: "Acme",
@@ -44,11 +44,8 @@ let accounts = try MCPAccountSet(
     allowWrites: false
 )
 let provider = CoderPadProvider(accountSet: accounts)
-let server = MCPServer(
-    name: "My CoderPad integration",
-    version: "1.0.0",
-    provider: provider
-)
+let server = Server(name: "My CoderPad integration", version: "1.0.0")
+try await provider.register(on: server)
 ```
 
 The provider implements MCP tools, prompts, resources, resource templates, and resource reads.

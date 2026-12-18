@@ -5,7 +5,8 @@ Embed CoderPad tools, prompts, and resources in a Model Context Protocol server.
 ## Overview
 
 Create one or more ``MCPAccount`` values, collect them in an ``MCPAccountSet``, and initialize ``CoderPadProvider``.
-The provider implements `MCPToolProvider` from MCPKit.
+Use `register(on:)` to register the catalog on an SDK server.
+For a tools-only host, use `registerTools(on:)`.
 The host controls credential storage, server identity, and transport.
 
 Read tools are always available.
@@ -28,6 +29,8 @@ let accounts = try MCPAccountSet(
 )
 
 let provider = CoderPadProvider(accountSet: accounts)
+let server = Server(name: "CoderPad", version: coderPadMCPVersion)
+try await provider.register(on: server)
 ```
 
 ## Topics

@@ -63,6 +63,5 @@ private func boundedScreenJSON(_ value: Value, depth: Int, budget: inout Int) th
             output[key] = try boundedScreenJSON(item, depth: depth + 1, budget: &budget)
         }
         return output
-    default: throw ScreenWriteInputError(message: "Unsupported JSON value.")
     }
 }

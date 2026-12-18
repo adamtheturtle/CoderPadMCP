@@ -141,7 +141,7 @@ struct QuestionVariantProviderTests {
         let result = try await provider.callTool("update_question_variant", arguments: [
             "question": .int(42), "variant": .int(3), "solution": .string("answer"),
         ])
-        #expect(result.isError == (status == 200 ? nil : true))
+        #expect(result.isError == (status != 200))
         #expect(await probe.count() == 1)
         #expect(await probe.cleared() == (status == 200 ? ["questions:chosen"] : []))
     }
@@ -175,7 +175,7 @@ struct QuestionVariantProviderTests {
             await probe.requested()
             return APIResponse(status: 500, body: "unexpected")
         }
-        let names = await provider.tools().map(\.name)
+        let names = provider.tools.map(\.name)
         #expect(names.contains("list_question_variants"))
         #expect(names.contains("create_question_variant") == false)
         #expect(try await provider.callTool("create_question_variant", arguments: [

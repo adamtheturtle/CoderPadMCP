@@ -21,7 +21,7 @@ struct PromptsTests {
         #expect(names == ["review_pad_code", "summarize_pad", "compare_pads", "draft_question"])
         // Every prompt declares at least one required argument.
         for prompt in interviewPrompts {
-            #expect(prompt.arguments?.contains { $0.required == true } == true)
+            #expect(prompt.arguments?.contains { $0.isRequired == true } == true)
         }
     }
 
@@ -31,7 +31,7 @@ struct PromptsTests {
         #expect(result.messages.count == 1)
         let message = try #require(result.messages.first)
         #expect(message.role == .user)
-        guard case let .text(text) = message.content else {
+        guard case let .text(text, _, _) = message.content else {
             Issue.record("expected text content")
             return
         }
@@ -46,7 +46,7 @@ struct PromptsTests {
     @Test
     func `summarize_pad does not claim unavailable event history`() throws {
         let result = try renderPrompt(name: "summarize_pad", arguments: ["pad_id": "abc123"])
-        guard case let .text(text) = try #require(result.messages.first).content else {
+        guard case let .text(text, _, _) = try #require(result.messages.first).content else {
             Issue.record("expected text content")
             return
         }
@@ -62,7 +62,7 @@ struct PromptsTests {
         let withAccount = ["pad_id": "abc123", "account": "acme-id"]
         for name in ["review_pad_code", "summarize_pad"] {
             let result = try renderPrompt(name: name, arguments: withAccount)
-            guard case let .text(text) = try #require(result.messages.first).content else {
+            guard case let .text(text, _, _) = try #require(result.messages.first).content else {
                 Issue.record("expected text content")
                 return
             }
@@ -74,7 +74,7 @@ struct PromptsTests {
             name: "compare_pads",
             arguments: ["pad_ids": "abc123, def456", "account": "acme-id"],
         )
-        guard case let .text(text) = try #require(comparison.messages.first).content else {
+        guard case let .text(text, _, _) = try #require(comparison.messages.first).content else {
             Issue.record("expected text content")
             return
         }
@@ -114,7 +114,7 @@ struct PromptsTests {
     @Test
     func `compare_pads splits and quotes each id`() throws {
         let result = try renderPrompt(name: "compare_pads", arguments: ["pad_ids": "a,\n b \n,c"])
-        guard case let .text(text) = try #require(result.messages.first).content else {
+        guard case let .text(text, _, _) = try #require(result.messages.first).content else {
             Issue.record("expected text content")
             return
         }
@@ -178,7 +178,7 @@ struct PromptsTests {
             name: "draft_question",
             arguments: ["topic": "binary trees", "language": "python", "difficulty": "medium"],
         )
-        guard case let .text(text) = try #require(result.messages.first).content else {
+        guard case let .text(text, _, _) = try #require(result.messages.first).content else {
             Issue.record("expected text content")
             return
         }
@@ -203,7 +203,7 @@ struct PromptsTests {
             name: "draft_question",
             arguments: ["topic": "graphs", "difficulty": "HARD"],
         )
-        guard case let .text(text) = try #require(result.messages.first).content else {
+        guard case let .text(text, _, _) = try #require(result.messages.first).content else {
             Issue.record("expected text content")
             return
         }

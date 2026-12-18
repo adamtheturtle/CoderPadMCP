@@ -144,7 +144,7 @@ struct PadControlProviderTests {
             Issue.record("Disabled writes must not make requests")
             return APIResponse(status: 500, body: "unexpected")
         }
-        let tools = await provider.tools()
+        let tools = provider.tools
         #expect(tools.first { $0.name == "create_pad" } == nil)
         let result = try await provider.callTool("create_pad", arguments: ["account": .string("chosen"), "private": .bool(true)])
         #expect(result.isError == true)

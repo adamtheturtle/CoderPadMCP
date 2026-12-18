@@ -53,20 +53,20 @@ func whoami(account: MCPAccount, writesEnabled: Bool) async throws -> CallTool.R
     let org = try await apiGet("/api/organization", account: account)
     guard org.ok else { return toolResult(org) }
     guard let object = jsonObject(org.data) else {
-        return errorResult("CoderPad returned an invalid JSON organization response.")
+        return .error("CoderPad returned an invalid JSON organization response.")
     }
     guard let organizationName = object["organization_name"] as? String,
           !organizationName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else {
-        return errorResult("Organization response did not include organization_name.")
+        return .error("Organization response did not include organization_name.")
     }
     let userResponse = try await apiGet("/api/user", account: account)
     guard userResponse.ok else { return toolResult(userResponse) }
     if let message = apiErrorEnvelopeMessage(in: userResponse.data) {
-        return errorResult(message)
+        return .error(message)
     }
     guard let user = try? JSONDecoder().decode(InterviewKeyIdentity.self, from: userResponse.data) else {
-        return errorResult("CoderPad returned an invalid JSON user identity response.")
+        return .error("CoderPad returned an invalid JSON user identity response.")
     }
     var result: [String: Any] = [
         "account": account.name,
@@ -81,10 +81,10 @@ func whoami(account: MCPAccount, writesEnabled: Bool) async throws -> CallTool.R
         let response = try await screenGet("/me", account: account)
         guard response.ok else { return toolResult(response) }
         if let message = apiErrorEnvelopeMessage(in: response.data) {
-            return errorResult(message)
+            return .error(message)
         }
         guard let identity = try? JSONDecoder().decode(ScreenKeyIdentity.self, from: response.data) else {
-            return errorResult("CoderPad returned an invalid JSON Screen identity response.")
+            return .error("CoderPad returned an invalid JSON Screen identity response.")
         }
         result["screen_identity"] = identity.object
     }

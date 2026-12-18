@@ -157,7 +157,7 @@ struct ScreenQuestionAuthoringTests {
     @Test
     func `writes require both selected account capabilities`() async throws {
         let provider = try provider(writes: false)
-        let tools = await provider.tools().map(\.name)
+        let tools = provider.tools.map(\.name)
         #expect(tools.contains("screen_create_question") == false)
         let result = try await provider.callTool("screen_upload_project", arguments: ["archive_uri": .string("file:///tmp/archive.tar.gz")])
         #expect(result.isError == true)

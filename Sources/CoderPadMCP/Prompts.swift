@@ -21,7 +21,7 @@ private let promptAccountArgument = Prompt.Argument(
     name: "account",
     description: "Stable account id from list_accounts (preferred), or a unique display name. "
         + "Required in multi-account setups so tool calls target the right organization.",
-    required: false,
+    isRequired: false,
 )
 
 /// The prompt catalog advertised by `prompts/list`.
@@ -31,7 +31,7 @@ public let interviewPrompts: [Prompt] = [
         title: "Review a candidate's pad",
         description: "Review the code in a CoderPad interview pad for correctness, clarity, edge cases, and complexity.",
         arguments: [
-            Prompt.Argument(name: "pad_id", description: "The pad id / slug to review.", required: true),
+            Prompt.Argument(name: "pad_id", description: "The pad id / slug to review.", isRequired: true),
             promptAccountArgument,
         ],
     ),
@@ -40,7 +40,7 @@ public let interviewPrompts: [Prompt] = [
         title: "Summarize a pad",
         description: "Summarize what happened in an interview pad: the problem, the candidate's approach, and the outcome.",
         arguments: [
-            Prompt.Argument(name: "pad_id", description: "The pad id / slug to summarize.", required: true),
+            Prompt.Argument(name: "pad_id", description: "The pad id / slug to summarize.", isRequired: true),
             promptAccountArgument,
         ],
     ),
@@ -52,7 +52,7 @@ public let interviewPrompts: [Prompt] = [
             Prompt.Argument(
                 name: "pad_ids",
                 description: "Comma-separated pad ids / slugs to compare.",
-                required: true,
+                isRequired: true,
             ),
             promptAccountArgument,
         ],
@@ -62,12 +62,12 @@ public let interviewPrompts: [Prompt] = [
         title: "Draft an interview question",
         description: "Draft a new interview question on a topic, with a prompt, examples, and a reference solution.",
         arguments: [
-            Prompt.Argument(name: "topic", description: "What the question should cover.", required: true),
-            Prompt.Argument(name: "language", description: "Target language (optional).", required: false),
+            Prompt.Argument(name: "topic", description: "What the question should cover.", isRequired: true),
+            Prompt.Argument(name: "language", description: "Target language (optional).", isRequired: false),
             Prompt.Argument(
                 name: "difficulty",
                 description: "Easy / medium / hard (optional).",
-                required: false,
+                isRequired: false,
             ),
         ],
     ),
@@ -82,8 +82,7 @@ public func renderPrompt(name: String, arguments: [String: String]?) throws -> G
         let padID = try requiredPromptPadID(arguments)
         let accountArg = try promptAccountToolArgument(arguments)
         return GetPrompt.Result(
-            description: "Review the code in pad \(padID).",
-            messages: [userPromptMessage("""
+            messages: [.user(.text("""
             Review the code in CoderPad pad "\(padID)".
 
             First call the get_pad_code tool with pad: "\(padID)"\(accountArg) to read every file, and \
@@ -96,15 +95,15 @@ public func renderPrompt(name: String, arguments: [String: String]?) throws -> G
             - What you'd ask the candidate next.
 
             Be concrete and cite the relevant code.
-            """)],
+            """))],
+            description: "Review the code in pad \(padID).",
         )
 
     case "summarize_pad":
         let padID = try requiredPromptPadID(arguments)
         let accountArg = try promptAccountToolArgument(arguments)
         return GetPrompt.Result(
-            description: "Summarize pad \(padID).",
-            messages: [userPromptMessage("""
+            messages: [.user(.text("""
             Summarize the CoderPad interview pad "\(padID)".
 
             Call get_pad with pad: "\(padID)"\(accountArg) for title, language, participants, and status, and \
@@ -112,7 +111,8 @@ public func renderPrompt(name: String, arguments: [String: String]?) throws -> G
             a step-by-step timeline you cannot observe. Infer approach, progress, and outcome only \
             from the pad metadata and code, and say when evidence is missing. Keep it to a few \
             tight paragraphs.
-            """)],
+            """))],
+            description: "Summarize pad \(padID).",
         )
 
     case "compare_pads":
@@ -125,15 +125,15 @@ public func renderPrompt(name: String, arguments: [String: String]?) throws -> G
             ? ""
             : " Include\(accountArg) on every tool call."
         return GetPrompt.Result(
-            description: "Compare pads \(list.joined(separator: ", ")).",
-            messages: [userPromptMessage("""
+            messages: [.user(.text("""
             Compare these CoderPad pads to help rank the candidates: \(quoted).
 
             For each pad, call get_pad and get_pad_code with the pad argument set to that pad's id \
             to read its code and context.\(accountInstruction) Then compare \
             them on correctness, code quality, problem-solving approach, and communication signals \
             you can infer. Finish with a ranked recommendation and the reasoning behind it.
-            """)],
+            """))],
+            description: "Compare pads \(list.joined(separator: ", ")).",
         )
 
     case "draft_question":
@@ -150,15 +150,15 @@ public func renderPrompt(name: String, arguments: [String: String]?) throws -> G
             constraints += "\nDifficulty: \(difficulty)."
         }
         return GetPrompt.Result(
-            description: "Draft a question about \(topic).",
-            messages: [userPromptMessage("""
+            messages: [.user(.text("""
             Draft a CoderPad interview question on: \(topic).\(constraints)
 
             Produce: a clear problem statement, 2-3 worked examples (input -> output), any \
             constraints, a reference solution with a short complexity note, and 1-2 follow-up \
             variations to probe deeper. If it would make a good bank entry, note that the \
             create_question tool can save it (writes must be enabled).
-            """)],
+            """))],
+            description: "Draft a question about \(topic).",
         )
 
     default:
