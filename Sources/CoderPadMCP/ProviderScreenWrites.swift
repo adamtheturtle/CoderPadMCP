@@ -34,8 +34,8 @@ func dispatchScreenOrWrite(
     case "screen_create_question", "screen_update_question":
         return try await screenSaveQuestion(arguments, account: account, update: name == "screen_update_question")
 
-    case "screen_upload_project":
-        return try await screenUploadProject(arguments, account: account)
+    case "screen_upload_project", "screen_upload_logo":
+        return try await screenUpload(arguments, account: account, logo: name == "screen_upload_logo")
 
     case "screen_create_campaign":
         return try await screenCreateCampaign(arguments, account: account)
@@ -106,7 +106,7 @@ private func writeArgumentValidationError(name: String, arguments: [String: Valu
             "allowed_interviewer_emails", "disable_coaching_tips", "take_home", "take_home_time_limit", "ai_assist_enabled",
         ],
         "update_pad": [
-            mcpAccountArgument, "pad", "title", "notes", "owner_email", "language", "dry_run", "private",
+            mcpAccountArgument, "pad", "question_id", "title", "notes", "owner_email", "language", "dry_run", "private",
             "execution_enabled", "restrict_interviewer_access", "allowed_interviewer_emails", "disable_coaching_tips",
         ],
         "create_question": [

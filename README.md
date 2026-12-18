@@ -13,7 +13,7 @@ Create and update tools require an explicit opt-in, and deletion is never expose
 ```swift
 .package(
     url: "https://github.com/adamtheturtle/CoderPadMCP.git",
-    from: "0.7.0"
+    from: "0.8.0"
 )
 ```
 
@@ -184,6 +184,12 @@ These tools require Screen credentials on the selected account and return bounde
 Screen question authoring tools require both a Screen key and writes opt-in on the selected account.
 `screen_create_question` and `screen_update_question` accept writable fields in `payload` for MCQ, CODE, TEXT, FILE_UPLOAD, VIDEO, and PROJECT questions.
 Creation returns the question details and optional Location header without following that URL.
+Use `update_pad` with `question_id` to switch everyone in the pad to a bank question without passing a language.
+Use `screen_create_campaign` with optional `product`, `automation` and `communication`.
+A selected question accepts one follow-up in `blocks` and random sets accept `domain_id` instead of `domain`.
+Use `screen_upload_logo` with an explicit `logo_uri` for a temporary PNG, JPEG or GIF upload.
+Preview these writes with `dry_run` before sending them.
+
 Use `screen_upload_project` with an explicit `archive_uri` to upload original gzip bytes, up to 52,428,800 bytes.
 The default loader accepts absolute file URIs.
 Embedding hosts can supply `CoderPadMCPArchiveInput` to resolve binary resource URIs.

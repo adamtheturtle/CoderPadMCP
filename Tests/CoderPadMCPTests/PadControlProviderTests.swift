@@ -79,6 +79,14 @@ struct PadControlProviderTests {
             "dry_run": true, "changed": false, "method": "POST", "path": "/api/pads/", "body": expectedBody,
         ]
         #expect(try object(result) == NSDictionary(dictionary: expectedPreview))
+        var selection: [String: Value] = [
+            "account": .string("chosen"), "pad": .string("ABC123"), "question_id": .int(42), "dry_run": .bool(true),
+        ]
+        let switched = try await provider.callTool("update_pad", arguments: selection)
+        #expect(try object(switched)["body"] as? NSDictionary == NSDictionary(dictionary: ["question_id": 42]))
+        selection["language"] = .string("python")
+        let conflict = try await provider.callTool("update_pad", arguments: selection)
+        #expect(conflict.isError == true)
         let clearingArguments: [String: Value] = [
             "account": .string("chosen"), "pad": .string("ABC123"),
             "allowed_interviewer_emails": .array([]), "dry_run": .bool(true),

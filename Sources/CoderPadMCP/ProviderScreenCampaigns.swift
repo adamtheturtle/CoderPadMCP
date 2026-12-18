@@ -7,7 +7,9 @@ private struct CreatedScreenCampaign: Decodable {
 
 func screenCreateCampaign(_ arguments: [String: Value]?, account: MCPAccount) async throws -> CallTool.Result {
     guard account.screenEnabled else { return .error("CoderPad Screen is not configured for this account.") }
-    if let error = unknownArgumentError(arguments, allowed: [mcpAccountArgument, "name", "questions", "settings", "team_id", "dry_run"]) {
+    let allowed: Set<String> = [mcpAccountArgument, "name", "questions", "settings", "team_id",
+                                "product", "automation", "communication", "dry_run"]
+    if let error = unknownArgumentError(arguments, allowed: allowed) {
         return .error(error)
     }
     var fields = arguments ?? [:]
@@ -53,12 +55,14 @@ private func validateCampaignEntries(_ body: [String: Any]) throws(ScreenWriteIn
             }
         case "RANDOM_QUESTION_SET":
             guard let configuration = question["configuration"] as? [String: Any], question["question_id"] == nil,
-                  configuration["included_question_ids"] == nil || configuration["excluded_question_ids"] == nil,
-                  let kind = configuration["question_type"] as? String,
-                  let duration = configuration["target_duration_minutes"] as? Int
+                  question["blocks"] == nil,
+                  configuration["domain"] == nil || configuration["domain_id"] == nil,
+                  configuration["included_question_ids"] == nil || configuration["excluded_question_ids"] == nil
             else {
-                throw ScreenWriteInputError(message: "A random set requires configuration and cannot mix included and excluded question IDs.")
+                throw ScreenWriteInputError(message: "Check random set configuration, domain selectors and question lists.")
             }
+            guard let duration = configuration["target_duration_minutes"] as? Int else { continue }
+            let kind = configuration["question_type"] as? String
             let durations = kind == "QUIZ" ? [5, 10, 15, 20, 25, 30] : [5, 10, 20, 30, 45, 60]
             guard durations.contains(duration) else { throw ScreenWriteInputError(message: "Unsupported random-set target duration.") }
         default:
