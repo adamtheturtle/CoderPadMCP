@@ -1,5 +1,5 @@
 {
-  "originHash" : "d9990a79a9f797927a95b1fa82f98001d6a211c6cdaa4ae856b2be579affc18c",
+  "originHash" : "83ae4c2bd08367fde6b06a80a8126cb0dfb80dd3a8894ab26f1ae761dda10af4",
   "pins" : [
     {
       "identity" : "coderpadkit",
@@ -15,7 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/adamtheturtle/MCPKit.git",
       "state" : {
-        "revision" : "61fb72921c29403f232c5272b0f37f8cda8efcbe"
+        "revision" : "9c2cffcf6061f6e7716ca8b8f4e61650543bec1e",
+        "version" : "0.7.0"
       }
     },
     {

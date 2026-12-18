@@ -17,7 +17,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0"),
-        .package(url: "https://github.com/adamtheturtle/MCPKit.git", revision: "61fb72921c29403f232c5272b0f37f8cda8efcbe"),
+        .package(url: "https://github.com/adamtheturtle/MCPKit.git", from: "0.7.0"),
         .package(url: "https://github.com/adamtheturtle/CoderPadKit.git", from: "0.7.0"),
         .package(url: "https://github.com/apple/swift-docc-plugin", from: "1.4.3"),
     ],

@@ -13,7 +13,7 @@ Create and update tools require an explicit opt-in, and deletion is never expose
 ```swift
 .package(
     url: "https://github.com/adamtheturtle/CoderPadMCP.git",
-    from: "0.1.0"
+    from: "0.7.0"
 )
 ```
 
