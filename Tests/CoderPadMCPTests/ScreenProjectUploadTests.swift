@@ -14,6 +14,24 @@ struct ScreenProjectUploadTests {
             "cnOzx/dOdLlKuZGXnnZ04jmPeDb3dAAAAAAAAAAAAAAAAAOAXHgCP+zsnACgAAA==") ?? Data()
 
     @Test
+    func `logo media`() async throws {
+        let args: [String: Value] = ["logo_uri": .string("resource://selected/logo"), "dry_run": .bool(true)]
+        for (bytes, media) in [(Data("GIF89a".utf8), "image/gif"), (Data([255, 216, 255]), "image/jpeg"),
+                               (Data([137, 80, 78, 71, 13, 10, 26, 10]), "image/png")]
+        {
+            let provider = try provider(archiveInput: { _, _ in bytes })
+            let result = try await provider.callTool("screen_upload_logo", arguments: args)
+            guard case let .text(text, _, _)? = result.content.first else { throw CocoaError(.coderReadCorrupt) }
+            let preview = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            #expect((preview["headers"] as? [String: String])?["Content-Type"] == media)
+            #expect(preview["body"] == nil)
+        }
+        let invalid = try provider(archiveInput: { _, _ in Data() })
+        let rejected = try await invalid.callTool("screen_upload_logo", arguments: args)
+        #expect(rejected.isError == true)
+    }
+
+    @Test
     func `host resource bytes are sent once with their exact length and gzip content type`() async throws {
         let provider = try provider(archiveInput: { uri, limit in
             #expect(uri == "resource://selected/archive")

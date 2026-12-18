@@ -1,13 +1,13 @@
 {
-  "originHash" : "83ae4c2bd08367fde6b06a80a8126cb0dfb80dd3a8894ab26f1ae761dda10af4",
+  "originHash" : "753dfb0dd245adf95b35a95ea8f24913e07ae73c44c8a45e7b43c5b3bee7dabf",
   "pins" : [
     {
       "identity" : "coderpadkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/adamtheturtle/CoderPadKit.git",
       "state" : {
-        "revision" : "235fcffd27e0121a2316a576cd55b346dd8974b5",
-        "version" : "0.7.0"
+        "revision" : "c4489da69c155813fee30da9a35913e91448f810",
+        "version" : "0.9.0"
       }
     },
     {

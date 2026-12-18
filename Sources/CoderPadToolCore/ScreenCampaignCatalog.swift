@@ -5,6 +5,18 @@ public nonisolated(unsafe) let screenCampaignCreateSchema: [String: Any] = [
     "type": "object",
     "description": "the test to create",
     "properties": [
+        "product": ["type": "string", "enum": ["SCREEN", "QUALIFY"]],
+        "communication": [
+            "type": "object", "required": ["origin"], "additionalProperties": true,
+            "properties": ["origin": ["type": "string", "enum": ["TEAM", "CUSTOM"]]],
+        ],
+        "automation": [
+            "type": "object", "required": ["enabled"], "additionalProperties": false,
+            "properties": [
+                "enabled": ["type": "boolean"],
+                "rules": ["type": "array", "items": ["type": "object", "additionalProperties": true]],
+            ],
+        ],
         "name": [
             "type": "string",
             "description": "the test name",
@@ -26,10 +38,20 @@ public nonisolated(unsafe) let screenCampaignCreateSchema: [String: Any] = [
                         "enum": ["QUESTION", "RANDOM_QUESTION_SET"],
                         "maxLength": 4096,
                     ],
+                    "blocks": [
+                        "type": "array", "maxItems": 1, "items": [
+                            "type": "object", "required": ["type", "question_id"], "additionalProperties": false,
+                            "properties": [
+                                "type": ["type": "string", "enum": ["QUESTION"]],
+                                "question_id": ["type": "string", "format": "uuid"],
+                            ],
+                        ],
+                    ],
                     "configuration": [
-                        "type": "object", "required": ["question_type", "target_duration_minutes"],
+                        "type": "object",
                         "description": "which questions a random set may draw",
                         "properties": [
+                            "domain_id": ["type": "integer"],
                             "domain": [
                                 "type": "string",
                                 "description": "the domain the questions are drawn from",

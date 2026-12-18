@@ -23,6 +23,31 @@ struct ScreenCampaignWriteTests {
     private let teamID = "0558b3e3-b76c-42ea-9435-8da1adb7e232"
 
     @Test
+    func `campaign options`() async throws {
+        let provider = try provider()
+        let block: Value = .object(["type": .string("QUESTION"), "question_id": .string(teamID)])
+        var args: [String: Value] = [
+            "name": .string("Interview"), "product": .string("QUALIFY"), "dry_run": .bool(true),
+            "automation": .object(["enabled": .bool(false)]),
+            "communication": .object(["origin": .string("CUSTOM"), "logo": .string(teamID)]),
+            "questions": .array([
+                .object(["type": .string("QUESTION"), "question_id": .string(questionID), "blocks": .array([block])]),
+                .object(["type": .string("RANDOM_QUESTION_SET"), "configuration": .object(["domain_id": .int(12)])]),
+            ]),
+        ]
+        let result = try await provider.callTool("screen_create_campaign", arguments: args)
+        #expect(result.isError != true)
+        let output = try text(result)
+        for key in ["QUALIFY", "domain_id", "blocks", "CUSTOM", "enabled"] {
+            #expect(output.contains(key))
+        }
+        args["questions"] = .array([.object(["type": .string("QUESTION"), "question_id": .string(questionID),
+                                             "blocks": .array([block, block])])])
+        let rejected = try await provider.callTool("screen_create_campaign", arguments: args)
+        #expect(rejected.isError == true)
+    }
+
+    @Test
     func `one Screen POST preserves ordered selections random sets and explicit settings`() async throws {
         let probe = CampaignWriteProbe()
         let provider = try provider()

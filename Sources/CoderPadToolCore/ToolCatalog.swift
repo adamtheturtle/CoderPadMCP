@@ -382,8 +382,7 @@ public nonisolated(unsafe) let coderPadWriteToolDescriptors: [[String: Any]] =
         ),
         mcpToolDescriptor(
             "update_pad",
-            "Edit a pad's title, notes, owner, language, access, execution, or coaching settings. Does not change or reset the pad's code, and "
-                + "cannot delete it.",
+            "Edit a pad or switch everyone to a bank question. A question switch cannot include language.",
             properties: withAccount([
                 "pad": mcpStringSchema("The pad's slug or id."),
                 "title": mcpStringSchema("New title.", minLength: 1, maxLength: maxPadTitleCharacters),
@@ -398,6 +397,7 @@ public nonisolated(unsafe) let coderPadWriteToolDescriptors: [[String: Any]] =
                     "New language or framework from the Interview API language list.",
                     allowedValues: creatablePadLanguages,
                 ),
+                "question_id": ["type": "integer", "minimum": 1, "description": "Switch everyone to this bank question."],
                 "dry_run": mcpBoolSchema("Validate and preview the request without changing the pad."),
             ].merging(padControlProperties) { _, new in new }),
             required: ["pad"],
@@ -467,7 +467,7 @@ public let coderPadWriteToolNames: Set<String> = [
     "add_external_question", "screen_set_campaign_automation",
     "create_pad", "update_pad", "create_question", "update_question",
     "create_question_variant", "update_question_variant", "screen_create_campaign",
-    "screen_create_question", "screen_update_question", "screen_upload_project",
+    "screen_create_question", "screen_update_question", "screen_upload_project", "screen_upload_logo",
 ]
 
 /// The names of the Screen tools, advertised only when Screen is configured.
@@ -476,7 +476,7 @@ public let coderPadScreenToolNames: Set<String> = [
     "screen_list_campaigns", "screen_list_tests", "screen_get_test", "screen_ai_assist_conversations", "screen_create_campaign",
     "screen_project_archive", "screen_list_questions", "screen_get_question", "screen_question_insights", "screen_create_question",
     "screen_update_question",
-    "screen_upload_project",
+    "screen_upload_project", "screen_upload_logo",
 ]
 
 /// The full catalog to advertise: Screen tools appear only when Screen is configured, and

@@ -673,6 +673,12 @@ func updatePad(id: String, arguments: [String: Value]?, account: MCPAccount) asy
     if let language {
         body["language"] = language
     }
+    if arguments?["question_id"] != nil {
+        guard let questionID = strictIntArgument(arguments, "question_id"), questionID > 0, rawLanguage == nil else {
+            return .error("question_id must be positive and cannot be combined with language.")
+        }
+        body["question_id"] = questionID
+    }
     guard !body.isEmpty else {
         return missingArgument("at least one pad field or control")
     }

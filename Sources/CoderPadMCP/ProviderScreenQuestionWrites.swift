@@ -1,3 +1,4 @@
+import CoderPadKit
 import Foundation
 import MCP
 
@@ -53,13 +54,14 @@ func screenSaveQuestion(_ arguments: [String: Value]?, account: MCPAccount, upda
     return jsonResult(["question": object, "location": response.location.map { $0 as Any } ?? NSNull(), "status": response.status])
 }
 
-func screenUploadProject(_ arguments: [String: Value]?, account: MCPAccount) async throws -> CallTool.Result {
+func screenUpload(_ arguments: [String: Value]?, account: MCPAccount, logo: Bool) async throws -> CallTool.Result {
     guard account.screenEnabled else { return .error("CoderPad Screen is not configured for this account.") }
-    if let error = unknownArgumentError(arguments, allowed: [mcpAccountArgument, "archive_uri", "dry_run"]) {
+    let field = logo ? "logo_uri" : "archive_uri"
+    if let error = unknownArgumentError(arguments, allowed: [mcpAccountArgument, field, "dry_run"]) {
         return .error(error)
     }
-    guard case let .string(uri)? = arguments?["archive_uri"], !uri.isEmpty, uri.utf8.count <= 4096,
-          URL(string: uri)?.scheme != nil else { return .error("archive_uri must be an explicit bounded resource URI.") }
+    guard case let .string(uri)? = arguments?[field], !uri.isEmpty, uri.utf8.count <= 4096,
+          URL(string: uri)?.scheme != nil else { return .error("The input must be an explicit bounded resource URI.") }
     let archive: Data
     do {
         archive = try await ProviderRequestContext.archiveInput(uri, 52_428_800)
@@ -68,18 +70,19 @@ func screenUploadProject(_ arguments: [String: Value]?, account: MCPAccount) asy
         throw CancellationError()
     } catch {
         try Task.checkCancellation()
-        return .error("The selected archive could not be read within the 52,428,800 byte limit.")
+        return .error("The selected resource could not be read within the 52,428,800 byte limit.")
     }
-    guard archive.count <= 52_428_800, archive.count >= 2, archive.prefix(2) == Data([0x1F, 0x8B]) else {
-        return .error("The selected resource must be a gzip archive within the 52,428,800 byte limit.")
+    guard archive.count <= ScreenClient.maximumTemporaryFileBytes, let media = uploadType(archive, logo: logo) else {
+        return .error(logo ? "Select a PNG, JPEG or GIF logo." : "Select a gzip archive within the 52,428,800 byte limit.")
     }
     if strictDryRunArgument(arguments) == .value(true) {
         return jsonResult([
             "dry_run": true, "method": "POST", "path": "/assessment/api/v1.1/temporary-file",
-            "archive_uri": uri, "headers": ["Content-Type": "application/gzip", "Content-Length": String(archive.count)],
+            field: uri, "headers": ["Content-Type": media.rawValue, "Content-Length": String(archive.count)],
         ])
     }
-    let response = try await screenSend("POST", path: "/temporary-file", account: account, data: archive, contentType: "application/gzip")
+    let response = try await screenSend("POST", path: "/temporary-file", account: account, data: archive,
+                                        contentType: media.rawValue)
     if response.ok {
         guard let object = try? JSONSerialization.jsonObject(with: response.data) as? [String: Any],
               let id = object["id"] as? String, UUID(uuidString: id) != nil
@@ -88,4 +91,12 @@ func screenUploadProject(_ arguments: [String: Value]?, account: MCPAccount) asy
         }
     }
     return toolResult(response)
+}
+
+private func uploadType(_ data: Data, logo: Bool) -> ScreenUploadType? {
+    if !logo { return data.starts(with: [0x1F, 0x8B]) ? .gzip : nil }
+    if data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) { return .png }
+    if data.starts(with: [255, 216, 255]) { return .jpeg }
+    if data.starts(with: "GIF87a".utf8) || data.starts(with: "GIF89a".utf8) { return .gif }
+    return nil
 }

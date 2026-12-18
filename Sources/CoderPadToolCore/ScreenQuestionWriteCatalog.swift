@@ -20,6 +20,14 @@ public nonisolated(unsafe) let screenQuestionWriteDescriptors: [[String: Any]] =
         annotations: writeAnnotations(title: "Update Screen question", destructive: true),
     ),
     mcpToolDescriptor(
+        "screen_upload_logo", "Upload a temporary PNG, JPEG or GIF logo from an explicit resource URI. Requires writes opt-in.",
+        properties: withAccount([
+            "logo_uri": ["type": "string", "minLength": 1, "maxLength": 4096],
+            "dry_run": mcpBoolSchema("Validate the logo and preview headers without uploading."),
+        ]), required: ["logo_uri"], schemaExtras: ["additionalProperties": false],
+        annotations: writeAnnotations(title: "Upload Screen logo", destructive: false),
+    ),
+    mcpToolDescriptor(
         "screen_upload_project", "Upload raw gzip archive bytes for a Screen PROJECT question. Requires writes opt-in. "
             + "archive_uri must be an explicit absolute file URI, or a binary resource URI supported by the embedding host. "
             + "The archive limit is 52,428,800 bytes. Reference the returned temporary ID promptly.",
